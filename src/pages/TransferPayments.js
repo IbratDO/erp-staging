@@ -807,7 +807,7 @@ const TransferPayments = () => {
   const visible = sort.sortRows(rows);
 
   return (
-    <div className="page-container">
+    <div className="page-container transfer-page">
       <div className="page-header">
         <h1>{t('paymentsControl.tabTransfer')}</h1>
       </div>

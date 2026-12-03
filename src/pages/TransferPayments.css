@@ -355,3 +355,10 @@
 }
 
 .transfer-split { margin-top: 8px; }
+
+/* The totals row is built from <th> cells, which inherit the header's white text; on the
+ * footer's light background that made the totals invisible. Dark, like the rest of the body. */
+.transfer-page .data-table tfoot th,
+.transfer-page .data-table tfoot td {
+  color: #1f2937;
+}
