@@ -310,3 +310,48 @@
   color: #888;
   font-size: 0.85rem;
 }
+
+/*
+ * Billing grouped by sale (2026-12-03). A sale row carries the totals of its items and opens to
+ * show them; the item rows underneath are indented so the eye reads them as parts of the sale.
+ */
+.transfer-row--group td {
+  font-weight: 500;
+}
+
+.transfer-expand {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  border-radius: 4px;
+  width: 24px;
+  height: 24px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.transfer-line-id--nested {
+  padding-left: 28px !important;
+  color: #475569;
+}
+
+.transfer-pill--partly_waived { background: #fde68a; color: #78350f; }
+
+.transfer-sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 8px 0 12px;
+}
+
+.transfer-sums div { min-width: 140px; }
+.transfer-sums dt { font-size: 0.8em; color: #64748b; }
+.transfer-sums dd { margin: 0; font-variant-numeric: tabular-nums; }
+.transfer-sums__lead dd { font-weight: 700; }
+
+.transfer-panel__subtitle {
+  margin: 12px 0 2px;
+  font-size: 0.95em;
+}
+
+.transfer-split { margin-top: 8px; }

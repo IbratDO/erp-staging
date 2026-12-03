@@ -5,7 +5,7 @@ import AmountInput from '../components/AmountInput';
 import BillingPayablesTable from '../components/BillingPayablesTable';
 import FilterPanel from '../components/FilterPanel';
 import SortableTh from '../components/SortableTh';
-import TableDownloadButton from '../components/TableDownloadButton';
+import { GroupHistoryPanel, GroupReceiptPanel } from '../components/TransferGroupPanels';
 import api from '../utils/api';
 import { formatPlainAmount } from '../utils/currencyFormat';
 import { formatAppDate } from '../utils/localeFormat';
@@ -14,14 +14,16 @@ import { usePermissions } from '../hooks/usePermissions';
 import {
   canCorrect,
   correctionRefusal,
+  groupTone,
+  groupTotals,
   isClosed,
   isoDate,
+  isSaleReceiptSlice,
   num,
   receiptRefusal,
   receivedOf,
   remainingOf,
   rowTone,
-  totals as sumTotals,
 } from '../utils/transferPaymentsHelpers';
 import './TablePage.css';
 import './TransferPayments.css';
@@ -33,7 +35,7 @@ import './TransferPayments.css';
  * panels one cell narrow or one wide -- which does not fail, it just quietly breaks the layout
  * of the three things on this page somebody actually fills in.
  */
-const COLUMNS = 9;
+const COLUMNS = 10;
 
 /**
  * How each column sorts. Module-level, so the sort hook's memo has a stable reference.
@@ -44,14 +46,16 @@ const COLUMNS = 9;
  * owed, which is the opposite of what somebody chasing the money asked for.
  */
 const SORT_ACCESSORS = {
-  sale: (row) => Number(row.sale) || 0,
-  sale_date: (row) => row.sale_date || '',
-  customer: (row) => row.customer_name || '',
-  expected: (row) => num(row.principal_amount),
-  received: (row) => receivedOf(row),
-  waived: (row) => num(row.waived_amount),
-  remaining: (row) => remainingOf(row),
-  status: (row) => row.status || '',
+  // Rows are sales now (Billing grouped by sale, 2026-12-03); a basket sorts by its newest line.
+  sale: (g) => Math.max(0, ...(g.sale_ids || [])),
+  sale_date: (g) => g.sale_date || '',
+  customer: (g) => g.customer_name || '',
+  items: (g) => Number(g.item_count) || 0,
+  expected: (g) => num(g.expected_amount),
+  received: (g) => num(g.received_amount),
+  waived: (g) => num(g.waived_amount),
+  remaining: (g) => num(g.remaining_amount),
+  status: (g) => g.status || '',
 };
 
 /** The typed filters wait this long after the last keystroke before the server is asked. */
@@ -82,7 +86,7 @@ const FILTER_DEBOUNCE_MS = 350;
  * `transferPaymentsHelpers`.
  */
 const TransferPayments = () => {
-  const { t } = useTranslation(['sales', 'common']);
+  const { t, i18n } = useTranslation(['sales', 'common']);
   const { hasPermission } = usePermissions();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -109,6 +113,14 @@ const TransferPayments = () => {
   const [scope, setScope] = useState('open');
   const [saleQuery, setSaleQuery] = useState('');
   const [documentQuery, setDocumentQuery] = useState('');
+  const [customerQuery, setCustomerQuery] = useState('');
+  // The owner's toggle (2026-12-03): the range reads the sale's date or the bank's value date.
+  const [dateField, setDateField] = useState('sale');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  // Which sales are opened to show their items, and which sale-level panel is open (one at a time).
+  const [expanded, setExpanded] = useState(() => new Set());
+  const [groupPanel, setGroupPanel] = useState({ key: '', kind: '' });
 
   /**
    * **What the server has actually been asked for, which lags what is typed.**
@@ -118,7 +130,7 @@ const TransferPayments = () => {
    * prefix of what is in the box. The dropdown is deliberately *not* debounced -- a choice from
    * a list is finished the moment it is made, and waiting on it would only feel slow.
    */
-  const [applied, setApplied] = useState({ sale: '', document: '' });
+  const [applied, setApplied] = useState({ sale: '', document: '', customer: '' });
   useEffect(() => {
     const timer = setTimeout(() => {
       // **Returns the same object when nothing actually changed**, which is load-bearing: `load`
@@ -128,12 +140,15 @@ const TransferPayments = () => {
       setApplied((prev) => {
         const sale = saleQuery.trim();
         const document = documentQuery.trim();
-        if (prev.sale === sale && prev.document === document) return prev;
-        return { sale, document };
+        const customer = customerQuery.trim();
+        if (prev.sale === sale && prev.document === document && prev.customer === customer) {
+          return prev;
+        }
+        return { sale, document, customer };
       });
     }, FILTER_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [saleQuery, documentQuery]);
+  }, [saleQuery, documentQuery, customerQuery]);
 
   // Client-side, and honest about it: the endpoint is unpaginated, so every row the filters left
   // is already here and ordering them cannot produce a confidently wrong answer.
@@ -141,6 +156,7 @@ const TransferPayments = () => {
   // The rendered table, so the download gives what is on the screen -- current filters, current
   // sort. See `utils/tableCsv`.
   const tableRef = useRef(null);
+  const [exporting, setExporting] = useState(false);
 
   // One row's receipt form open at a time, so there is no chance of pressing the button on one
   // row with another row's figures in the boxes. The same reasoning the Click page's id box uses.
@@ -188,13 +204,26 @@ const TransferPayments = () => {
   const [waivingFor, setWaivingFor] = useState(0);
   const [waiveReason, setWaiveReason] = useState('');
 
+  /** The filters as the server reads them -- shared by the list and the Excel download. */
+  const filterParams = useCallback(() => {
+    const params = { scope };
+    if (applied.sale) params.sale = applied.sale;
+    if (applied.document) params.bank_document_no = applied.document;
+    if (applied.customer) params.customer_name = applied.customer;
+    if (dateFrom || dateTo) {
+      params.date_field = dateField;
+      if (dateFrom) params.date_from = dateFrom;
+      if (dateTo) params.date_to = dateTo;
+    }
+    return params;
+  }, [scope, applied, dateField, dateFrom, dateTo]);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const params = { scope };
-      if (applied.sale) params.sale = applied.sale;
-      if (applied.document) params.bank_document_no = applied.document;
-      const { data } = await api.get('/transfer-sales/', { params });
+      // One row per sale, its items nested (spec §1-2). A filter on any item brings its whole
+      // basket, so a total is never one item's figure printed as the sale's.
+      const { data } = await api.get('/transfer-sales/groups/', { params: filterParams() });
       // The endpoint is unpaginated, like Qarzdorlik's: these are rows somebody is chasing, and
       // there are never many open at once. `results` is read anyway so turning pagination on
       // later needs no change here.
@@ -206,9 +235,47 @@ const TransferPayments = () => {
     } finally {
       setLoading(false);
     }
-  }, [scope, applied, t]);
+  }, [filterParams, t]);
 
   useEffect(() => { load(); }, [load]);
+
+  const toggleExpanded = (key) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const toggleGroupPanel = (key, kind) => {
+    setGroupPanel((prev) => (prev.key === key && prev.kind === kind ? { key: '', kind: '' } : { key, kind }));
+    setReceiptFor(0);
+    setWaivingFor(0);
+  };
+
+  /** Spec §13: the server's Excel, with the receipt IDs and dates the screen has no room for. */
+  const downloadExcel = async () => {
+    setExporting(true);
+    try {
+      const res = await api.get('/transfer-sales/export/', {
+        params: { ...filterParams(), lang: (i18n.language || 'uz').slice(0, 2) },
+        responseType: 'blob',
+      });
+      const url = window.URL.createObjectURL(res.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `billing-${isoDate()}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      refuse(t('transfers.errExport'));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const say = (text) => { setMessage(text); setError(''); };
   const refuse = (text) => { setError(text); setMessage(''); };
@@ -348,7 +415,395 @@ const TransferPayments = () => {
     }
   };
 
-  const totals = sumTotals(rows);
+  /** One item's row and its own panels -- unchanged acts, now also nested under its sale. */
+  const renderLine = (row, nested = false) => {
+              const tone = rowTone(row);
+              const busy = busyId === row.id;
+              const closed = isClosed(row);
+              const recording = receiptFor === row.id;
+              const waiving = waivingFor === row.id;
+              const showing = historyFor === row.id;
+              return (
+                <React.Fragment key={row.id}>
+                  <tr className={`transfer-row transfer-row--${tone}`}>
+                    <td className={nested ? 'transfer-line-id--nested' : undefined}>
+                      {nested ? '↳ ' : ''}#{row.sale}
+                    </td>
+                    <td className="transfer-nowrap">
+                      {row.sale_date ? formatAppDate(row.sale_date) : '—'}
+                    </td>
+                    <td>{nested ? '' : (row.customer_name || '—')}</td>
+                    <td>{row.product_name || '—'}</td>
+                    <td className="transfer-num">{formatPlainAmount(num(row.principal_amount), 0)}</td>
+                    <td className="transfer-num">{formatPlainAmount(receivedOf(row), 0)}</td>
+                    <td className="transfer-num">{formatPlainAmount(num(row.waived_amount), 0)}</td>
+                    {/* Emphasised, because it is the figure the page exists to show. */}
+                    <td className="transfer-num transfer-num--lead">
+                      {formatPlainAmount(remainingOf(row), 0)}
+                    </td>
+                    <td>
+                      {/* A pill, not bare text. The state used to live only in a 3px band on
+                          the first cell, which is all but invisible on a wide table scrolled
+                          sideways — so the one thing the owner asked to be obvious was the
+                          one thing that was not. The band stays; this is what carries it. */}
+                      <span className={`transfer-pill transfer-pill--${row.status}`}>
+                        {t(`transfers.status_${row.status}`)}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="transfer-actions">
+                        {/* A fully received record offers nothing further — the owner's rule.
+                            The history stays reachable, because that is reading, not acting. */}
+                        {canRecord && !closed ? (
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            disabled={busy}
+                            aria-expanded={recording}
+                            onClick={() => openReceipt(row)}
+                          >
+                            {t('transfers.actRecord')}
+                          </button>
+                        ) : null}
+                        {/* Offered only to whoever holds `transfer.forgive`, and only while
+                            something is still expected: there is nothing to give up on a row
+                            that is already settled. The server refuses both cases anyway. */}
+                        {canWaive && !closed ? (
+                          <button
+                            type="button"
+                            className="btn-danger-action"
+                            disabled={busy}
+                            aria-expanded={waiving}
+                            onClick={() => {
+                              setWaivingFor(waiving ? 0 : row.id);
+                              setWaiveReason('');
+                              setReceiptFor(0);
+                            }}
+                          >
+                            {t('transfers.actWaive')}
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="btn-edit"
+                          aria-expanded={showing}
+                          onClick={() => toggleHistory(row)}
+                        >
+                          {showing ? t('transfers.actHide') : t('transfers.actHistory')}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+
+                  {recording ? (
+                    <tr className="transfer-expanded">
+                      <td colSpan={COLUMNS}>
+                        <div className="transfer-panel">
+                          <h3 className="transfer-panel__title">{t('transfers.actRecord')}</h3>
+                          <p className="transfer-panel__hint">
+                            {t('transfers.reference', { reference: row.payment_reference })}
+                          </p>
+                          <div className="transfer-form">
+                            <div className="transfer-field">
+                              <label htmlFor={`transfer-amount-${row.id}`}>
+                                {t('transfers.fieldAmount')}
+                              </label>
+                              {/* `wholeOnly`: the som ledger takes no tiyin, so the field
+                                  refuses the decimal point outright rather than letting one
+                                  be typed and then refused by the server. */}
+                              <AmountInput
+                                id={`transfer-amount-${row.id}`}
+                                wholeOnly
+                                currency="UZS"
+                                value={form.amount}
+                                onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                              />
+                              <small>{t('transfers.hintWholeSom')}</small>
+                            </div>
+                            <div className="transfer-field">
+                              {/* The day the money reached the bank, off the statement — not
+                                  the day it is being typed. The profit belongs to the month
+                                  the money arrived, and reading the typing date instead would
+                                  move profit between closed months. */}
+                              <label htmlFor={`transfer-date-${row.id}`}>
+                                {t('transfers.fieldValueDate')}
+                              </label>
+                              <input
+                                id={`transfer-date-${row.id}`}
+                                type="date"
+                                max={isoDate()}
+                                value={form.value_date}
+                                onChange={(e) => setForm({ ...form, value_date: e.target.value })}
+                              />
+                              <small>{t('transfers.hintValueDate')}</small>
+                            </div>
+                            <div className="transfer-field">
+                              <label htmlFor={`transfer-doc-${row.id}`}>
+                                {t('transfers.fieldDocument')}
+                              </label>
+                              <input
+                                id={`transfer-doc-${row.id}`}
+                                value={form.bank_document_no}
+                                onChange={(e) => setForm({ ...form, bank_document_no: e.target.value })}
+                                placeholder="BD-77/2026"
+                              />
+                            </div>
+                            <div className="transfer-field transfer-field--grow">
+                              <label htmlFor={`transfer-notes-${row.id}`}>
+                                {t('transfers.fieldNotes')}
+                              </label>
+                              <input
+                                id={`transfer-notes-${row.id}`}
+                                value={form.notes}
+                                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                              />
+                            </div>
+                            {needsClosedReason ? (
+                              <div className="transfer-field transfer-field--grow transfer-field--warn">
+                                <label htmlFor={`transfer-closed-${row.id}`}>
+                                  {t('transfers.fieldClosedReason')}
+                                </label>
+                                <input
+                                  id={`transfer-closed-${row.id}`}
+                                  value={closedReason}
+                                  onChange={(e) => setClosedReason(e.target.value)}
+                                />
+                                <small>{t('transfers.closedReasonHint')}</small>
+                              </div>
+                            ) : null}
+                          </div>
+                          <div className="transfer-panel__actions">
+                            <button
+                              type="button"
+                              className="btn-primary"
+                              disabled={busy}
+                              onClick={() => submitReceipt(row)}
+                            >
+                              {t('transfers.actSave')}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-edit"
+                              disabled={busy}
+                              onClick={() => setReceiptFor(0)}
+                            >
+                              {t('actions.cancel', { ns: 'common' })}
+                            </button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
+
+                  {waiving ? (
+                    <tr className="transfer-expanded">
+                      <td colSpan={COLUMNS}>
+                        <div className="transfer-panel transfer-panel--danger">
+                          <h3 className="transfer-panel__title">{t('transfers.actWaive')}</h3>
+                          <p className="transfer-panel__hint">
+                            {t('transfers.waiveHint', {
+                              amount: formatPlainAmount(remainingOf(row), 0),
+                            })}
+                          </p>
+                          <div className="transfer-form">
+                            <div className="transfer-field transfer-field--grow">
+                              <label htmlFor={`transfer-waive-${row.id}`}>
+                                {t('transfers.fieldWaiveReason')}
+                              </label>
+                              <input
+                                id={`transfer-waive-${row.id}`}
+                                value={waiveReason}
+                                onChange={(e) => setWaiveReason(e.target.value)}
+                              />
+                            </div>
+                          </div>
+                          <div className="transfer-panel__actions">
+                            <button
+                              type="button"
+                              className="btn-danger-action"
+                              disabled={busy}
+                              onClick={() => submitWaiver(row)}
+                            >
+                              {t('transfers.actWaiveConfirm')}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-edit"
+                              disabled={busy}
+                              onClick={() => setWaivingFor(0)}
+                            >
+                              {t('actions.cancel', { ns: 'common' })}
+                            </button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
+
+                  {showing ? (
+                    <tr className="transfer-expanded">
+                      <td colSpan={COLUMNS}>
+                        <div className="transfer-panel">
+                          {/*
+                            The owner's three-row table from the specification. Shown above the
+                            receipt history because it answers the question somebody opens the
+                            row to ask -- where is this sale's money, and what has it earned --
+                            where the history answers how it got there.
+
+                            **The profit column is cost recovery, not the pro-rata split the
+                            specification drew.** The owner was shown both and chose this:
+                            nothing is profit until the goods cost is back, so "Olingan pul"
+                            reads zero until then and rises quickly after. That is the number
+                            people will query, which is why the hint under the table says so.
+                          */}
+                          {history?.breakdown ? (
+                            <div className="transfer-breakdown">
+                              <table className="data-table transfer-breakdown__table">
+                                <thead>
+                                  <tr>
+                                    <th>{t('transfers.colPaymentState')}</th>
+                                    <th className="transfer-num">{t('transfers.colSumma')}</th>
+                                    <th className="transfer-num">{t('transfers.colGrossProfit')}</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {history.breakdown.rows.map((line) => (
+                                    <tr key={line.kind}>
+                                      <td>{t(`transfers.row_${line.kind}`)}</td>
+                                      <td className="transfer-num">
+                                        {formatPlainAmount(num(line.amount_uzs), 0)}
+                                      </td>
+                                      <td className="transfer-num">
+                                        ${formatPlainAmount(line.profit_usd)}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                                <tfoot>
+                                  <tr>
+                                    <th>{t('transfers.rowTotal')}</th>
+                                    <th className="transfer-num">
+                                      {formatPlainAmount(num(history.breakdown.total.amount_uzs), 0)}
+                                    </th>
+                                    <th className="transfer-num">
+                                      ${formatPlainAmount(history.breakdown.total.profit_usd)}
+                                    </th>
+                                  </tr>
+                                </tfoot>
+                              </table>
+                              <small className="transfer-panel__hint">
+                                {t('transfers.breakdownHint', {
+                                  cost: formatPlainAmount(
+                                    history.breakdown.goods_cost_usd * history.breakdown.rate, 0,
+                                  ),
+                                })}
+                              </small>
+                            </div>
+                          ) : null}
+
+                          <h3 className="transfer-panel__title">{t('transfers.actHistory')}</h3>
+                          {history === null ? (
+                            <p className="form-hint">{t('actions.loadingPage', { ns: 'common' })}</p>
+                          ) : history.payments.length === 0 ? (
+                            <p className="form-hint">{t('transfers.noReceipts')}</p>
+                          ) : (
+                            <div className="data-table-scroll">
+                              <table className="data-table">
+                                <thead>
+                                  <tr>
+                                    <th>{t('transfers.colValueDate')}</th>
+                                    <th className="transfer-num">{t('transfers.colAmount')}</th>
+                                    <th className="transfer-num">{t('transfers.colRemainingAfter')}</th>
+                                    <th>{t('transfers.colDocument')}</th>
+                                    <th>{t('transfers.colEnteredBy')}</th>
+                                    <th>{t('transfers.colNote')}</th>
+                                    <th>{t('transfers.colActions')}</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {history.payments.map((line) => (
+                                    <React.Fragment key={line.id}>
+                                      <tr className={line.is_correction ? 'transfer-line--correction' : undefined}>
+                                        <td className="transfer-nowrap">{formatAppDate(line.value_date)}</td>
+                                        <td className="transfer-num">{formatPlainAmount(num(line.amount), 0)}</td>
+                                        <td className="transfer-num">{formatPlainAmount(num(line.remaining_after), 0)}</td>
+                                        <td>{line.bank_document_no || '—'}</td>
+                                        <td>{line.created_by || '—'}</td>
+                                        <td>
+                                          {line.notes || '—'}
+                                          {line.reversed_by ? (
+                                            <span className="transfer-note-flag">
+                                              {t('transfers.wasCorrected')}
+                                            </span>
+                                          ) : null}
+                                        </td>
+                                        <td>
+                                          {canFix && canCorrect(line) ? (
+                                            <button
+                                              type="button"
+                                              className="btn-edit"
+                                              disabled={busy}
+                                              aria-expanded={correctingId === line.id}
+                                              onClick={() => {
+                                                setCorrectingId(
+                                                  correctingId === line.id ? 0 : line.id,
+                                                );
+                                                setCorrectionReason('');
+                                              }}
+                                            >
+                                              {t('transfers.actCorrect')}
+                                            </button>
+                                          ) : isSaleReceiptSlice(line) ? (
+                                            <small className="transfer-panel__hint">
+                                              {t('transfers.partOfSaleReceipt', { id: line.receipt })}
+                                            </small>
+                                          ) : null}
+                                        </td>
+                                      </tr>
+                                      {correctingId === line.id ? (
+                                        <tr className="transfer-expanded">
+                                          <td colSpan={7}>
+                                            <div className="transfer-form">
+                                              <div className="transfer-field transfer-field--grow">
+                                                <label htmlFor={`transfer-fix-${line.id}`}>
+                                                  {t('transfers.fieldReason')}
+                                                </label>
+                                                <input
+                                                  id={`transfer-fix-${line.id}`}
+                                                  value={correctionReason}
+                                                  onChange={(e) => setCorrectionReason(e.target.value)}
+                                                />
+                                                <small>{t('transfers.hintCorrect')}</small>
+                                              </div>
+                                              <div className="transfer-panel__actions">
+                                                <button
+                                                  type="button"
+                                                  className="btn-danger-action"
+                                                  disabled={busy}
+                                                  onClick={() => submitCorrection(row, line)}
+                                                >
+                                                  {t('transfers.actCorrectConfirm')}
+                                                </button>
+                                              </div>
+                                            </div>
+                                          </td>
+                                        </tr>
+                                      ) : null}
+                                    </React.Fragment>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
+                </React.Fragment>
+              );
+  };
+
+  const totals = groupTotals(rows);
   const visible = sort.sortRows(rows);
 
   return (
@@ -402,7 +857,10 @@ const TransferPayments = () => {
       */}
       <FilterPanel
         title={t('filters.title', { ns: 'common' })}
-        filters={{ scope, sale: saleQuery, document: documentQuery }}
+        filters={{
+          scope, sale: saleQuery, document: documentQuery, customer: customerQuery,
+          dateFrom, dateTo,
+        }}
       >
         <div className="filter-toolbar">
           <div className="filter-field">
@@ -445,6 +903,44 @@ const TransferPayments = () => {
               placeholder="BD-77/2026"
             />
           </div>
+          <div className="filter-field">
+            <label htmlFor="transfer-customer">{t('transfers.filterCustomer')}</label>
+            <input
+              id="transfer-customer"
+              type="text"
+              value={customerQuery}
+              onChange={(e) => setCustomerQuery(e.target.value)}
+            />
+          </div>
+          <div className="filter-field">
+            <label htmlFor="transfer-date-field">{t('transfers.filterDateField')}</label>
+            <select
+              id="transfer-date-field"
+              value={dateField}
+              onChange={(e) => setDateField(e.target.value)}
+            >
+              <option value="sale">{t('transfers.dateFieldSale')}</option>
+              <option value="receipt">{t('transfers.dateFieldReceipt')}</option>
+            </select>
+          </div>
+          <div className="filter-field">
+            <label htmlFor="transfer-date-from">{t('transfers.filterDateFrom')}</label>
+            <input
+              id="transfer-date-from"
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+            />
+          </div>
+          <div className="filter-field">
+            <label htmlFor="transfer-date-to">{t('transfers.filterDateTo')}</label>
+            <input
+              id="transfer-date-to"
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+            />
+          </div>
         </div>
       </FilterPanel>
 
@@ -464,11 +960,16 @@ const TransferPayments = () => {
               </span>
             )}
           </h2>
-          <TableDownloadButton
-            tableRef={tableRef}
-            filename="bank-otkazmalari"
-            rowCount={visible.length}
-          />
+          {visible.length ? (
+            <button
+              type="button"
+              className="btn-edit table-download-btn"
+              disabled={exporting}
+              onClick={downloadExcel}
+            >
+              {t('transfers.actExport')}
+            </button>
+          ) : null}
         </div>
 
         {loading ? (
@@ -488,6 +989,9 @@ const TransferPayments = () => {
                   </SortableTh>
                   <SortableTh columnId="customer" sortCol={sort.sortCol} sortDir={sort.sortDir} onSort={sort.onHeaderClick}>
                     {t('transfers.colCustomer')}
+                  </SortableTh>
+                  <SortableTh columnId="items" sortCol={sort.sortCol} sortDir={sort.sortDir} onSort={sort.onHeaderClick}>
+                    {t('transfers.colItems')}
                   </SortableTh>
                   <SortableTh className="transfer-num" columnId="expected" sortCol={sort.sortCol} sortDir={sort.sortDir} onSort={sort.onHeaderClick}>
                     {t('transfers.colExpected')}
@@ -509,389 +1013,105 @@ const TransferPayments = () => {
                 </tr>
               </thead>
               <tbody>
-                {visible.map((row) => {
-                  const tone = rowTone(row);
-                  const busy = busyId === row.id;
-                  const closed = isClosed(row);
-                  const recording = receiptFor === row.id;
-                  const waiving = waivingFor === row.id;
-                  const showing = historyFor === row.id;
+                {visible.map((group) => {
+                  // A sale with one item stays a plain row (spec §2): nothing to expand.
+                  if (group.item_count === 1) return renderLine(group.lines[0]);
+                  const open = expanded.has(group.key);
+                  const closed = isClosed(group);
+                  const panel = groupPanel.key === group.key ? groupPanel.kind : '';
                   return (
-                    <React.Fragment key={row.id}>
-                      <tr className={`transfer-row transfer-row--${tone}`}>
-                        <td>#{row.sale}</td>
-                        <td className="transfer-nowrap">
-                          {row.sale_date ? formatAppDate(row.sale_date) : '—'}
+                    <React.Fragment key={group.key}>
+                      <tr className={`transfer-row transfer-row--${groupTone(group)} transfer-row--group`}>
+                        <td>
+                          <button
+                            type="button"
+                            className="transfer-expand"
+                            aria-expanded={open}
+                            aria-label={open ? t('transfers.collapseGroup') : t('transfers.expandGroup')}
+                            onClick={() => toggleExpanded(group.key)}
+                          >
+                            {open ? '▾' : '▸'}
+                          </button>
+                          {' '}{group.ids_label}
                         </td>
-                        <td>{row.customer_name || '—'}</td>
-                        <td className="transfer-num">{formatPlainAmount(num(row.principal_amount), 0)}</td>
-                        <td className="transfer-num">{formatPlainAmount(receivedOf(row), 0)}</td>
-                        <td className="transfer-num">{formatPlainAmount(num(row.waived_amount), 0)}</td>
-                        {/* Emphasised, because it is the figure the page exists to show. */}
+                        <td className="transfer-nowrap">
+                          {group.sale_date ? formatAppDate(group.sale_date) : '—'}
+                        </td>
+                        <td>{group.customer_name || '—'}</td>
+                        <td>{t('transfers.itemCount', { count: group.item_count })}</td>
+                        <td className="transfer-num">{formatPlainAmount(num(group.expected_amount), 0)}</td>
+                        <td className="transfer-num">{formatPlainAmount(num(group.received_amount), 0)}</td>
+                        <td className="transfer-num">{formatPlainAmount(num(group.waived_amount), 0)}</td>
                         <td className="transfer-num transfer-num--lead">
-                          {formatPlainAmount(remainingOf(row), 0)}
+                          {formatPlainAmount(num(group.remaining_amount), 0)}
                         </td>
                         <td>
-                          {/* A pill, not bare text. The state used to live only in a 3px band on
-                              the first cell, which is all but invisible on a wide table scrolled
-                              sideways — so the one thing the owner asked to be obvious was the
-                              one thing that was not. The band stays; this is what carries it. */}
-                          <span className={`transfer-pill transfer-pill--${row.status}`}>
-                            {t(`transfers.status_${row.status}`)}
+                          <span className={`transfer-pill transfer-pill--${group.status}`}>
+                            {t(`transfers.groupStatus_${group.status}`)}
                           </span>
                         </td>
                         <td>
                           <div className="transfer-actions">
-                            {/* A fully received record offers nothing further — the owner's rule.
-                                The history stays reachable, because that is reading, not acting. */}
                             {canRecord && !closed ? (
                               <button
                                 type="button"
                                 className="btn-primary"
-                                disabled={busy}
-                                aria-expanded={recording}
-                                onClick={() => openReceipt(row)}
+                                aria-expanded={panel === 'receipt'}
+                                onClick={() => toggleGroupPanel(group.key, 'receipt')}
                               >
-                                {t('transfers.actRecord')}
-                              </button>
-                            ) : null}
-                            {/* Offered only to whoever holds `transfer.forgive`, and only while
-                                something is still expected: there is nothing to give up on a row
-                                that is already settled. The server refuses both cases anyway. */}
-                            {canWaive && !closed ? (
-                              <button
-                                type="button"
-                                className="btn-danger-action"
-                                disabled={busy}
-                                aria-expanded={waiving}
-                                onClick={() => {
-                                  setWaivingFor(waiving ? 0 : row.id);
-                                  setWaiveReason('');
-                                  setReceiptFor(0);
-                                }}
-                              >
-                                {t('transfers.actWaive')}
+                                {t('transfers.actRecordSale')}
                               </button>
                             ) : null}
                             <button
                               type="button"
                               className="btn-edit"
-                              aria-expanded={showing}
-                              onClick={() => toggleHistory(row)}
+                              aria-expanded={panel === 'history'}
+                              onClick={() => toggleGroupPanel(group.key, 'history')}
                             >
-                              {showing ? t('transfers.actHide') : t('transfers.actHistory')}
+                              {panel === 'history' ? t('transfers.actHide') : t('transfers.actHistory')}
                             </button>
                           </div>
                         </td>
                       </tr>
-
-                      {recording ? (
+                      {panel === 'receipt' ? (
                         <tr className="transfer-expanded">
                           <td colSpan={COLUMNS}>
-                            <div className="transfer-panel">
-                              <h3 className="transfer-panel__title">{t('transfers.actRecord')}</h3>
-                              <p className="transfer-panel__hint">
-                                {t('transfers.reference', { reference: row.payment_reference })}
-                              </p>
-                              <div className="transfer-form">
-                                <div className="transfer-field">
-                                  <label htmlFor={`transfer-amount-${row.id}`}>
-                                    {t('transfers.fieldAmount')}
-                                  </label>
-                                  {/* `wholeOnly`: the som ledger takes no tiyin, so the field
-                                      refuses the decimal point outright rather than letting one
-                                      be typed and then refused by the server. */}
-                                  <AmountInput
-                                    id={`transfer-amount-${row.id}`}
-                                    wholeOnly
-                                    currency="UZS"
-                                    value={form.amount}
-                                    onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                                  />
-                                  <small>{t('transfers.hintWholeSom')}</small>
-                                </div>
-                                <div className="transfer-field">
-                                  {/* The day the money reached the bank, off the statement — not
-                                      the day it is being typed. The profit belongs to the month
-                                      the money arrived, and reading the typing date instead would
-                                      move profit between closed months. */}
-                                  <label htmlFor={`transfer-date-${row.id}`}>
-                                    {t('transfers.fieldValueDate')}
-                                  </label>
-                                  <input
-                                    id={`transfer-date-${row.id}`}
-                                    type="date"
-                                    max={isoDate()}
-                                    value={form.value_date}
-                                    onChange={(e) => setForm({ ...form, value_date: e.target.value })}
-                                  />
-                                  <small>{t('transfers.hintValueDate')}</small>
-                                </div>
-                                <div className="transfer-field">
-                                  <label htmlFor={`transfer-doc-${row.id}`}>
-                                    {t('transfers.fieldDocument')}
-                                  </label>
-                                  <input
-                                    id={`transfer-doc-${row.id}`}
-                                    value={form.bank_document_no}
-                                    onChange={(e) => setForm({ ...form, bank_document_no: e.target.value })}
-                                    placeholder="BD-77/2026"
-                                  />
-                                </div>
-                                <div className="transfer-field transfer-field--grow">
-                                  <label htmlFor={`transfer-notes-${row.id}`}>
-                                    {t('transfers.fieldNotes')}
-                                  </label>
-                                  <input
-                                    id={`transfer-notes-${row.id}`}
-                                    value={form.notes}
-                                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                                  />
-                                </div>
-                                {needsClosedReason ? (
-                                  <div className="transfer-field transfer-field--grow transfer-field--warn">
-                                    <label htmlFor={`transfer-closed-${row.id}`}>
-                                      {t('transfers.fieldClosedReason')}
-                                    </label>
-                                    <input
-                                      id={`transfer-closed-${row.id}`}
-                                      value={closedReason}
-                                      onChange={(e) => setClosedReason(e.target.value)}
-                                    />
-                                    <small>{t('transfers.closedReasonHint')}</small>
-                                  </div>
-                                ) : null}
-                              </div>
-                              <div className="transfer-panel__actions">
-                                <button
-                                  type="button"
-                                  className="btn-primary"
-                                  disabled={busy}
-                                  onClick={() => submitReceipt(row)}
-                                >
-                                  {t('transfers.actSave')}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn-edit"
-                                  disabled={busy}
-                                  onClick={() => setReceiptFor(0)}
-                                >
-                                  {t('actions.cancel', { ns: 'common' })}
-                                </button>
-                              </div>
-                            </div>
+                            <GroupReceiptPanel
+                              group={group}
+                              t={t}
+                              onError={refuse}
+                              onDone={async (text) => {
+                                setGroupPanel({ key: '', kind: '' });
+                                if (text) {
+                                  say(text);
+                                  await load();
+                                }
+                              }}
+                            />
                           </td>
                         </tr>
                       ) : null}
-
-                      {waiving ? (
+                      {panel === 'history' ? (
                         <tr className="transfer-expanded">
                           <td colSpan={COLUMNS}>
-                            <div className="transfer-panel transfer-panel--danger">
-                              <h3 className="transfer-panel__title">{t('transfers.actWaive')}</h3>
-                              <p className="transfer-panel__hint">
-                                {t('transfers.waiveHint', {
-                                  amount: formatPlainAmount(remainingOf(row), 0),
-                                })}
-                              </p>
-                              <div className="transfer-form">
-                                <div className="transfer-field transfer-field--grow">
-                                  <label htmlFor={`transfer-waive-${row.id}`}>
-                                    {t('transfers.fieldWaiveReason')}
-                                  </label>
-                                  <input
-                                    id={`transfer-waive-${row.id}`}
-                                    value={waiveReason}
-                                    onChange={(e) => setWaiveReason(e.target.value)}
-                                  />
-                                </div>
-                              </div>
-                              <div className="transfer-panel__actions">
-                                <button
-                                  type="button"
-                                  className="btn-danger-action"
-                                  disabled={busy}
-                                  onClick={() => submitWaiver(row)}
-                                >
-                                  {t('transfers.actWaiveConfirm')}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn-edit"
-                                  disabled={busy}
-                                  onClick={() => setWaivingFor(0)}
-                                >
-                                  {t('actions.cancel', { ns: 'common' })}
-                                </button>
-                              </div>
-                            </div>
+                            <GroupHistoryPanel
+                              group={group}
+                              t={t}
+                              canFix={canFix}
+                              onError={refuse}
+                              onChanged={async (text) => { say(text); await load(); }}
+                            />
                           </td>
                         </tr>
                       ) : null}
-
-                      {showing ? (
-                        <tr className="transfer-expanded">
-                          <td colSpan={COLUMNS}>
-                            <div className="transfer-panel">
-                              {/*
-                                The owner's three-row table from the specification. Shown above the
-                                receipt history because it answers the question somebody opens the
-                                row to ask -- where is this sale's money, and what has it earned --
-                                where the history answers how it got there.
-
-                                **The profit column is cost recovery, not the pro-rata split the
-                                specification drew.** The owner was shown both and chose this:
-                                nothing is profit until the goods cost is back, so "Olingan pul"
-                                reads zero until then and rises quickly after. That is the number
-                                people will query, which is why the hint under the table says so.
-                              */}
-                              {history?.breakdown ? (
-                                <div className="transfer-breakdown">
-                                  <table className="data-table transfer-breakdown__table">
-                                    <thead>
-                                      <tr>
-                                        <th>{t('transfers.colPaymentState')}</th>
-                                        <th className="transfer-num">{t('transfers.colSumma')}</th>
-                                        <th className="transfer-num">{t('transfers.colGrossProfit')}</th>
-                                      </tr>
-                                    </thead>
-                                    <tbody>
-                                      {history.breakdown.rows.map((line) => (
-                                        <tr key={line.kind}>
-                                          <td>{t(`transfers.row_${line.kind}`)}</td>
-                                          <td className="transfer-num">
-                                            {formatPlainAmount(num(line.amount_uzs), 0)}
-                                          </td>
-                                          <td className="transfer-num">
-                                            ${formatPlainAmount(line.profit_usd)}
-                                          </td>
-                                        </tr>
-                                      ))}
-                                    </tbody>
-                                    <tfoot>
-                                      <tr>
-                                        <th>{t('transfers.rowTotal')}</th>
-                                        <th className="transfer-num">
-                                          {formatPlainAmount(num(history.breakdown.total.amount_uzs), 0)}
-                                        </th>
-                                        <th className="transfer-num">
-                                          ${formatPlainAmount(history.breakdown.total.profit_usd)}
-                                        </th>
-                                      </tr>
-                                    </tfoot>
-                                  </table>
-                                  <small className="transfer-panel__hint">
-                                    {t('transfers.breakdownHint', {
-                                      cost: formatPlainAmount(
-                                        history.breakdown.goods_cost_usd * history.breakdown.rate, 0,
-                                      ),
-                                    })}
-                                  </small>
-                                </div>
-                              ) : null}
-
-                              <h3 className="transfer-panel__title">{t('transfers.actHistory')}</h3>
-                              {history === null ? (
-                                <p className="form-hint">{t('actions.loadingPage', { ns: 'common' })}</p>
-                              ) : history.payments.length === 0 ? (
-                                <p className="form-hint">{t('transfers.noReceipts')}</p>
-                              ) : (
-                                <div className="data-table-scroll">
-                                  <table className="data-table">
-                                    <thead>
-                                      <tr>
-                                        <th>{t('transfers.colValueDate')}</th>
-                                        <th className="transfer-num">{t('transfers.colAmount')}</th>
-                                        <th className="transfer-num">{t('transfers.colRemainingAfter')}</th>
-                                        <th>{t('transfers.colDocument')}</th>
-                                        <th>{t('transfers.colEnteredBy')}</th>
-                                        <th>{t('transfers.colNote')}</th>
-                                        <th>{t('transfers.colActions')}</th>
-                                      </tr>
-                                    </thead>
-                                    <tbody>
-                                      {history.payments.map((line) => (
-                                        <React.Fragment key={line.id}>
-                                          <tr className={line.is_correction ? 'transfer-line--correction' : undefined}>
-                                            <td className="transfer-nowrap">{formatAppDate(line.value_date)}</td>
-                                            <td className="transfer-num">{formatPlainAmount(num(line.amount), 0)}</td>
-                                            <td className="transfer-num">{formatPlainAmount(num(line.remaining_after), 0)}</td>
-                                            <td>{line.bank_document_no || '—'}</td>
-                                            <td>{line.created_by || '—'}</td>
-                                            <td>
-                                              {line.notes || '—'}
-                                              {line.reversed_by ? (
-                                                <span className="transfer-note-flag">
-                                                  {t('transfers.wasCorrected')}
-                                                </span>
-                                              ) : null}
-                                            </td>
-                                            <td>
-                                              {canFix && canCorrect(line) ? (
-                                                <button
-                                                  type="button"
-                                                  className="btn-edit"
-                                                  disabled={busy}
-                                                  aria-expanded={correctingId === line.id}
-                                                  onClick={() => {
-                                                    setCorrectingId(
-                                                      correctingId === line.id ? 0 : line.id,
-                                                    );
-                                                    setCorrectionReason('');
-                                                  }}
-                                                >
-                                                  {t('transfers.actCorrect')}
-                                                </button>
-                                              ) : null}
-                                            </td>
-                                          </tr>
-                                          {correctingId === line.id ? (
-                                            <tr className="transfer-expanded">
-                                              <td colSpan={7}>
-                                                <div className="transfer-form">
-                                                  <div className="transfer-field transfer-field--grow">
-                                                    <label htmlFor={`transfer-fix-${line.id}`}>
-                                                      {t('transfers.fieldReason')}
-                                                    </label>
-                                                    <input
-                                                      id={`transfer-fix-${line.id}`}
-                                                      value={correctionReason}
-                                                      onChange={(e) => setCorrectionReason(e.target.value)}
-                                                    />
-                                                    <small>{t('transfers.hintCorrect')}</small>
-                                                  </div>
-                                                  <div className="transfer-panel__actions">
-                                                    <button
-                                                      type="button"
-                                                      className="btn-danger-action"
-                                                      disabled={busy}
-                                                      onClick={() => submitCorrection(row, line)}
-                                                    >
-                                                      {t('transfers.actCorrectConfirm')}
-                                                    </button>
-                                                  </div>
-                                                </div>
-                                              </td>
-                                            </tr>
-                                          ) : null}
-                                        </React.Fragment>
-                                      ))}
-                                    </tbody>
-                                  </table>
-                                </div>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ) : null}
+                      {open ? group.lines.map((line) => renderLine(line, true)) : null}
                     </React.Fragment>
                   );
                 })}
               </tbody>
               <tfoot>
                 <tr>
-                  <th colSpan={3}>{t('transfers.totalsLabel')}</th>
+                  <th colSpan={4}>{t('transfers.totalsLabel')}</th>
                   <th className="transfer-num">{formatPlainAmount(totals.expected, 0)}</th>
                   <th className="transfer-num">{formatPlainAmount(totals.received, 0)}</th>
                   <th />

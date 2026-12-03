@@ -90,7 +90,14 @@ export function isoDate(when = new Date()) {
  * what decides whether the button is there to press.
  */
 export const canCorrect = (line) =>
-  !!line && !line.is_correction && !line.reversed_by && num(line.amount) > 0;
+  !!line && !line.is_correction && !line.reversed_by && num(line.amount) > 0 && !line.receipt;
+
+/**
+ * A line's slice of a whole-sale bank receipt. Cancelled only with the whole receipt, from the
+ * sale's history (owner, 2026-12-03) -- the bank sent one figure, and half of it undone could no
+ * longer be matched to the statement. The server refuses it too (`part_of_group_receipt`).
+ */
+export const isSaleReceiptSlice = (line) => !!line?.receipt;
 
 /** Why a correction cannot be submitted, or `null`. The reason is mandatory, as on the server. */
 export function correctionRefusal(line, reason) {
@@ -125,4 +132,54 @@ export function totals(rows = []) {
     }),
     { expected: 0, received: 0, remaining: 0 },
   );
+}
+
+// ------------------------------------------------------------------ Billing grouped by sale
+
+/** The row band for a sale group: the same four tones a line has. */
+export function groupTone(group) {
+  switch (group?.status) {
+    case 'paid': return 'paid';
+    case 'waived': return 'waived';
+    case 'partial':
+    case 'partly_waived': return 'partial';
+    default: return 'awaiting';
+  }
+}
+
+/** Footer totals over sale groups. Every line is inside exactly one group, so nothing doubles. */
+export function groupTotals(groups = []) {
+  return groups.reduce(
+    (acc, g) => ({
+      expected: acc.expected + num(g.expected_amount),
+      received: acc.received + num(g.received_amount),
+      remaining: acc.remaining + num(g.remaining_amount),
+    }),
+    { expected: 0, received: 0, remaining: 0 },
+  );
+}
+
+/**
+ * The whole-sale receipt's own pre-check: the line rule, against the sale's total remainder.
+ * The server is the gate and splits the money; this only says what is wrong before the press.
+ */
+export function groupReceiptRefusal(group, form, today = new Date()) {
+  return receiptRefusal(
+    { status: group?.status, remaining_amount: group?.remaining_amount }, form, today,
+  );
+}
+
+/** Whether a row of the sale's history is a whole-sale receipt that may still be cancelled. */
+export const canCancelSaleReceipt = (row) =>
+  !!row && row.kind === 'sale' && !row.is_correction && !row.reversed_by && num(row.amount) > 0;
+
+/**
+ * One key per opening of the whole-sale form. A double click or a retry sends the same key, and
+ * the server answers with the first receipt instead of booking a second (spec §10).
+ */
+export function newIdempotencyKey() {
+  try {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  } catch (e) { /* fall through */ }
+  return `k-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
