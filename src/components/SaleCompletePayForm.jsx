@@ -536,7 +536,12 @@ export default function SaleCompletePayForm({ sale, onClose, onSuccess, showNoti
           gw.gatewayPayments,
         );
         for (const req of requests) {
-          await api.post(`/sales/${req.id}/update_status/`, req.data);
+          // "Pul tushgan" on a basket is ONE bank transfer: the server books it once, when the
+          // last item completes, instead of one Pul balansi entry per item (UAT 2026-12-05, P2).
+          const data = req.data?.transfer_received
+            ? { ...req.data, transfer_receipt_scope: 'sale' }
+            : req.data;
+          await api.post(`/sales/${req.id}/update_status/`, data);
         }
         showNotification(t('completePay.successGroup', { count: groupSales.length }), 'success');
       } else {

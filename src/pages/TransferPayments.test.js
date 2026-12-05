@@ -163,3 +163,53 @@ it('only a whole-sale receipt offers cancellation in the sale history', async ()
   expect(rows[0].textContent).toContain('transfers.kindSale');
   expect(rows[0].textContent).toContain('#701: 300');
 });
+
+it('a possible repeat is asked about, and only a yes sends it again (UAT 2026-12-05)', async () => {
+  const dup = {
+    response: {
+      status: 409,
+      data: {
+        code: 'possible_duplicate', error: 'x',
+        duplicate_of: { kind: 'sale', id: 16, value_date: '2026-12-04', amount: '101', bank_document_no: '', created_by: 'acc' },
+      },
+    },
+  };
+  api.post.mockImplementation((url, body) => {
+    if (url === '/transfer-sales/group_preview/') return Promise.resolve({ data: { allocations: [] } });
+    if (url === '/transfer-sales/record_group_payment/' && !body.confirm_duplicate) return Promise.reject(dup);
+    return Promise.resolve({ data: { message: 'ok' } });
+  });
+  const confirm = jest.spyOn(window, 'confirm');
+  await mount();
+
+  confirm.mockReturnValueOnce(false);
+  await click(buttons('transfers.actRecordSale')[0]);
+  await click(buttons('transfers.actSave')[0]);
+  let presses = api.post.mock.calls.filter(([url]) => url === '/transfer-sales/record_group_payment/');
+  expect(presses).toHaveLength(1);
+  expect(confirm).toHaveBeenLastCalledWith('transfers.dupConfirm');
+
+  confirm.mockReturnValueOnce(true);
+  await click(buttons('transfers.actSave')[0]);
+  presses = api.post.mock.calls.filter(([url]) => url === '/transfer-sales/record_group_payment/');
+  expect(presses).toHaveLength(3);
+  expect(presses[2][1].confirm_duplicate).toBe(true);
+  confirm.mockRestore();
+});
+
+it('the same receipt again is refused with the earlier entry named, and not resent', async () => {
+  api.post.mockImplementation((url) => {
+    if (url === '/transfer-sales/group_preview/') return Promise.resolve({ data: { allocations: [] } });
+    return Promise.reject({
+      response: { status: 409, data: { code: 'duplicate_receipt', error: 'x', duplicate_of: { id: 16 } } },
+    });
+  });
+  const confirm = jest.spyOn(window, 'confirm');
+  await mount();
+  await click(buttons('transfers.actRecordSale')[0]);
+  await click(buttons('transfers.actSave')[0]);
+  expect(confirm).not.toHaveBeenCalled();
+  expect(container.textContent).toContain('transfers.dupRefused');
+  expect(api.post.mock.calls.filter(([url]) => url === '/transfer-sales/record_group_payment/')).toHaveLength(1);
+  confirm.mockRestore();
+});

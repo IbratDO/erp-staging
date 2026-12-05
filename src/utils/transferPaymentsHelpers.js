@@ -183,3 +183,28 @@ export function newIdempotencyKey() {
   } catch (e) { /* fall through */ }
   return `k-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
+
+/**
+ * What to do with a 409 about an already-recorded receipt (UAT 2026-12-05, P1).
+ *
+ * * `duplicate_receipt` -- the same document, date and amount: refused, and the earlier entry is
+ *   named so the accountant can see it was already booked.
+ * * `possible_duplicate` -- it looks the same but cannot be proved: ask, and resend with
+ *   `confirm_duplicate` only if the person says the bank really sent it twice.
+ *
+ * Returns `{ kind: 'refuse' | 'confirm', message }`, or `null` for any other error.
+ */
+export function duplicateDecision(err, t) {
+  const data = err?.response?.data || {};
+  if (data.code !== 'duplicate_receipt' && data.code !== 'possible_duplicate') return null;
+  const of = data.duplicate_of || {};
+  const values = {
+    date: of.value_date || '—',
+    amount: of.amount || '—',
+    doc: of.bank_document_no || '—',
+    who: of.created_by || '—',
+  };
+  return data.code === 'duplicate_receipt'
+    ? { kind: 'refuse', message: t('transfers.dupRefused', values) }
+    : { kind: 'confirm', message: t('transfers.dupConfirm', values) };
+}

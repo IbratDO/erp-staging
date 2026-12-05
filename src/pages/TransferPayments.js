@@ -14,6 +14,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import {
   canCorrect,
   correctionRefusal,
+  duplicateDecision,
   groupTone,
   groupTotals,
   isClosed,
@@ -297,7 +298,7 @@ const TransferPayments = () => {
     });
   };
 
-  const submitReceipt = async (row) => {
+  const submitReceipt = async (row, confirmDuplicate = false) => {
     const refusal = receiptRefusal(row, form);
     if (refusal) {
       refuse(t(refusal.key, refusal.values));
@@ -311,6 +312,7 @@ const TransferPayments = () => {
         bank_document_no: form.bank_document_no || '',
         notes: form.notes || '',
         closed_period_reason: closedReason || undefined,
+        confirm_duplicate: confirmDuplicate || undefined,
       });
       say(data?.message || t('transfers.recorded'));
       setReceiptFor(0);
@@ -319,6 +321,17 @@ const TransferPayments = () => {
       if (historyFor === row.id) await loadHistory(row.id);
       await load();
     } catch (err) {
+      // The same bank receipt again (UAT 2026-12-05): refused outright, or asked about.
+      const dup = duplicateDecision(err, t);
+      if (dup?.kind === 'confirm' && !confirmDuplicate && window.confirm(dup.message)) {
+        setBusyId(0);
+        await submitReceipt(row, true);
+        return;
+      }
+      if (dup) {
+        refuse(dup.message);
+        return;
+      }
       const code = err?.response?.data?.code;
       // `period_closed_reason_required` means the owner may post it but has to say why, so the
       // field appears rather than the attempt simply failing. `period_closed` means they may

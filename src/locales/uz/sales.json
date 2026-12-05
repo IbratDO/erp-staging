@@ -816,6 +816,8 @@
     "actExport": "Excel",
     "errExport": "Excel faylni yuklab bo'lmadi.",
     "expandGroup": "Mahsulotlarni ko'rsatish",
-    "collapseGroup": "Mahsulotlarni yashirish"
+    "collapseGroup": "Mahsulotlarni yashirish",
+    "dupRefused": "Bu bank tushumi allaqachon kiritilgan: {{date}}, {{amount}} so'm, hujjat {{doc}}, kiritgan: {{who}}. Qayta yozilmadi.",
+    "dupConfirm": "Shu sotuvda xuddi shunday tushum bor: {{date}}, {{amount}} so'm, hujjat {{doc}}, kiritgan: {{who}}.\n\nBank pulni haqiqatan ikki marta yuborgan bo'lsa, tasdiqlang — tushum yana kiritiladi. Aks holda bekor qiling."
   }
 }

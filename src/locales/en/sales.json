@@ -816,6 +816,8 @@
     "actExport": "Excel",
     "errExport": "Could not download the Excel file.",
     "expandGroup": "Show items",
-    "collapseGroup": "Hide items"
+    "collapseGroup": "Hide items",
+    "dupRefused": "This bank receipt is already recorded: {{date}}, {{amount}} soum, document {{doc}}, entered by {{who}}. It was not booked again.",
+    "dupConfirm": "A receipt that looks the same is already on this sale: {{date}}, {{amount}} soum, document {{doc}}, entered by {{who}}.\n\nIf the bank really sent the money twice, confirm and it will be recorded again. Otherwise cancel."
   }
 }

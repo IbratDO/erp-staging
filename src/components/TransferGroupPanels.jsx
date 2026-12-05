@@ -6,6 +6,7 @@ import { formatPlainAmount } from '../utils/currencyFormat';
 import { formatAppDate } from '../utils/localeFormat';
 import {
   canCancelSaleReceipt,
+  duplicateDecision,
   groupReceiptRefusal,
   isoDate,
   newIdempotencyKey,
@@ -64,7 +65,7 @@ export function GroupReceiptPanel({ group, t, onDone, onError }) {
 
   const lineOf = (transferId) => group.lines.find((l) => l.id === transferId);
 
-  const submit = async () => {
+  const submit = async (confirmDuplicate = false) => {
     const refusal = groupReceiptRefusal(group, { amount: form.amount, valueDate: form.value_date });
     if (refusal) {
       onError(t(refusal.key, refusal.values));
@@ -81,9 +82,21 @@ export function GroupReceiptPanel({ group, t, onDone, onError }) {
         idempotency_key: keyRef.current,
         expected_remaining: openedAt.current,
         closed_period_reason: closedReason || undefined,
+        confirm_duplicate: confirmDuplicate || undefined,
       });
       onDone(data?.message || t('transfers.recordedSale'));
     } catch (err) {
+      // The same bank receipt again (UAT 2026-12-05): refused outright, or asked about.
+      const dup = duplicateDecision(err, t);
+      if (dup?.kind === 'confirm' && !confirmDuplicate && window.confirm(dup.message)) {
+        setBusy(false);
+        await submit(true);
+        return;
+      }
+      if (dup) {
+        onError(dup.message);
+        return;
+      }
       const code = err?.response?.data?.code;
       setNeedsClosedReason(code === 'period_closed_reason_required');
       onError(err?.response?.data?.error || t('transfers.errRecord'));
@@ -192,7 +205,7 @@ export function GroupReceiptPanel({ group, t, onDone, onError }) {
       ) : null}
 
       <div className="transfer-panel__actions">
-        <button type="button" className="btn-primary" disabled={busy} onClick={submit}>
+        <button type="button" className="btn-primary" disabled={busy} onClick={() => submit()}>
           {t('transfers.actSave')}
         </button>
         <button type="button" className="btn-edit" disabled={busy} onClick={() => onDone(null)}>
