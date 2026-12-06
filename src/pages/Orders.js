@@ -4076,38 +4076,6 @@ const Orders = () => {
                       })}
                       aria-label={t('batch.advanceBankLabel', { ns: 'orders' })}
                     />
-                    {(parseFloat(batchShared.advance_bank_uzs) || 0) > 0 && (
-                      <div className="orders-bank-arrival">
-                        {batchShared.bank_receipt ? (
-                          <p className="orders-field-hint" style={{ marginTop: 4, color: '#166534' }}>
-                            {t('batch.advanceBankArrived', {
-                              ns: 'orders',
-                              amount: formatDisplayAmount(batchShared.bank_receipt.amount, 'UZS'),
-                              date: batchShared.bank_receipt.value_date,
-                              doc: batchShared.bank_receipt.bank_document_no || '—',
-                            })}{' '}
-                            <button type="button" className="btn-small" onClick={() => setBankReceiptOpen(true)}>
-                              {t('batch.advanceBankChange', { ns: 'orders' })}
-                            </button>{' '}
-                            <button
-                              type="button"
-                              className="btn-small"
-                              onClick={() => setBatchShared({ ...batchShared, bank_receipt: null })}
-                            >
-                              {t('batch.advanceBankUndo', { ns: 'orders' })}
-                            </button>
-                          </p>
-                        ) : (
-                          <p className="orders-field-hint" style={{ marginTop: 4 }}>
-                            <strong>{t('batch.advanceExpected', { ns: 'orders' })}</strong>
-                            {' — '}{t('batch.advanceExpectedHint', { ns: 'orders' })}{' '}
-                            <button type="button" className="btn-small" onClick={() => setBankReceiptOpen(true)}>
-                              {t('batch.advanceArrived', { ns: 'orders' })}
-                            </button>
-                          </p>
-                        )}
-                      </div>
-                    )}
                     {bankReceiptOpen && (
                       <BankReceiptConfirmModal
                         total={batchShared.advance_bank_uzs}
@@ -4120,6 +4088,57 @@ const Orders = () => {
                       />
                     )}
                   </div>
+                  {/* Has the wire landed? Its own full-width line, so the four boxes above stay
+                      level. Two options, as the spec names them; "Pul tushgan" asks for the
+                      bank line first and only counts once it is confirmed. */}
+                  {(parseFloat(batchShared.advance_bank_uzs) || 0) > 0 && (
+                    <div className="orders-bank-status">
+                      <div
+                        className="orders-bank-switch"
+                        role="radiogroup"
+                        aria-label={t('batch.advanceBankLabel', { ns: 'orders' })}
+                      >
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={!batchShared.bank_receipt}
+                          className={`orders-bank-option${batchShared.bank_receipt ? '' : ' is-expected'}`}
+                          onClick={() => setBatchShared({ ...batchShared, bank_receipt: null })}
+                        >
+                          ⏳ {t('batch.advanceExpected', { ns: 'orders' })}
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={!!batchShared.bank_receipt}
+                          className={`orders-bank-option${batchShared.bank_receipt ? ' is-arrived' : ''}`}
+                          onClick={() => setBankReceiptOpen(true)}
+                        >
+                          ✓ {t('batch.advanceArrived', { ns: 'orders' })}
+                        </button>
+                      </div>
+                      {batchShared.bank_receipt ? (
+                        <div className="orders-bank-detail">
+                          <span>
+                            {t('batch.advanceBankArrivedShort', {
+                              ns: 'orders',
+                              amount: formatDisplayAmount(batchShared.bank_receipt.amount, 'UZS'),
+                              date: batchShared.bank_receipt.value_date,
+                              doc: batchShared.bank_receipt.bank_document_no || '—',
+                            })}
+                          </span>
+                          <button type="button" className="orders-bank-link" onClick={() => setBankReceiptOpen(true)}>
+                            {t('batch.advanceBankChange', { ns: 'orders' })}
+                          </button>
+                          <span className="orders-bank-hint">{t('batch.advanceBankSaveHint', { ns: 'orders' })}</span>
+                        </div>
+                      ) : (
+                        <div className="orders-bank-detail">
+                          <span className="orders-bank-hint">{t('batch.advanceExpectedHint', { ns: 'orders' })}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
             </div>

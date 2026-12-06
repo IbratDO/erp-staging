@@ -38,6 +38,16 @@ describe('the deposit controls', () => {
     expect(src).toMatch(/value=\{batchShared\.advance_bank_uzs\}/);
   });
 
+  test('the two arrival options are a switch on its own line', () => {
+    const src = orders();
+    expect(src).toContain('className="orders-bank-switch"');
+    expect(src).toContain('role="radiogroup"');
+    // Choosing "Keyin to'lanadi" drops a confirmation already made.
+    expect(src).toMatch(/is-expected'\}`\}\n\s+onClick=\{\(\) => setBatchShared\(\{ \.\.\.batchShared, bank_receipt: null \}\)\}/);
+    const css = read('pages/TablePage.css');
+    expect(css).toMatch(/\.orders-bank-status \{\n {2}grid-column: 1 \/ -1;/);
+  });
+
   test('"Pul tushgan" opens the confirmation; a changed figure needs a new one', () => {
     const src = orders();
     expect(src).toContain('<BankReceiptConfirmModal');

@@ -875,6 +875,10 @@
     "refundPaid": "O'tkazma qayd etildi.",
     "refundSent": "Qaytarish Billing'ga yuborildi.",
     "withdrawn": "Ochiq qism buyurtmaga qaytarildi.",
+    "refundsIntro": "Kreditorlikda «Keyin o'tkaziladi» deb belgilangan qaytarishlar. Mijozga pul o'tkazilgach, shu yerda tasdiqlang — qismlab ham bo'ladi.",
+    "errLoadIncoming": "Buyurtma avanslarini yuklab bo'lmadi.",
+    "errLoadRefunds": "Avans qaytarishlarini yuklab bo'lmadi.",
+    "actRetry": "Qayta urinish",
     "errLoad": "Ma'lumotni yuklab bo'lmadi.",
     "errSave": "Saqlab bo'lmadi.",
     "errMoreThanAgreed": "Kelishilgan summadan ({{total}}) ko'p bo'lishi mumkin emas."

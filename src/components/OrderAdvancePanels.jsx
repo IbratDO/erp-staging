@@ -345,22 +345,61 @@ function ReceiptHistoryPanel({ row, canFix, onChanged, onError }) {
   );
 }
 
+// -- Billing's two order-advance cards share their head and their load failure ------------------
+
+/** Title with a row count, and the scope picker -- the same toolbar as Billing's own tables. */
+function SectionHead({ id, title, count, scope, setScope }) {
+  const { t } = useTranslation('sales');
+  return (
+    <div className="table-card__toolbar table-card__toolbar--with-title order-advance-card__toolbar">
+      <h2 id={id}>
+        {title}
+        {typeof count === 'number' ? (
+          <span className="transfer-count">{t('transfers.rowCount', { count })}</span>
+        ) : null}
+      </h2>
+      <div className="order-advance-card__scope">
+        <label htmlFor={`${id}-scope`}>{t('transfers.filterScope')}</label>
+        <select id={`${id}-scope`} value={scope} onChange={(e) => setScope(e.target.value)}>
+          <option value="open">{t('orderAdvance.scopeOpen')}</option>
+          <option value="closed">{t('orderAdvance.scopeClosed')}</option>
+          <option value="all">{t('orderAdvance.scopeAll')}</option>
+        </select>
+      </div>
+    </div>
+  );
+}
+
+function LoadFailed({ text, onRetry }) {
+  const { t } = useTranslation('sales');
+  return (
+    <div className="order-advance-card__error" role="alert">
+      <span>{text}</span>
+      <button type="button" className="btn-edit" onClick={onRetry}>{t('orderAdvance.actRetry')}</button>
+    </div>
+  );
+}
+
 /** Billing's incoming tab: orders whose bank advance is expected (or, by filter, done). */
 export function OrderAdvanceIncoming({ canRecord, canFix, notify }) {
   const { t } = useTranslation('sales');
   const [scope, setScope] = useState('open');
   const [rows, setRows] = useState(null);
   const [panel, setPanel] = useState({ key: '', kind: '' });
+  // A failed load is this section's own problem: it says so here, beside the section, instead
+  // of the page's banner -- which made the whole Billing page look broken.
+  const [loadError, setLoadError] = useState('');
 
   const load = useCallback(async () => {
     try {
       const res = await api.get('/order-advances/expected/', { params: { scope } });
       setRows(res.data || []);
+      setLoadError('');
     } catch (err) {
       setRows([]);
-      notify(refusalText(err, t, 'orderAdvance.errLoad'), 'error');
+      setLoadError(t('orderAdvance.errLoadIncoming'));
     }
-  }, [scope, notify, t]);
+  }, [scope, t]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -374,17 +413,18 @@ export function OrderAdvanceIncoming({ canRecord, canFix, notify }) {
   };
 
   return (
-    <section className="order-advance-section" aria-labelledby="order-advance-in-title">
-      <div className="order-advance-section__head">
-        <h2 id="order-advance-in-title">{t('orderAdvance.incomingTitle')}</h2>
-        <select value={scope} onChange={(e) => setScope(e.target.value)} aria-label={t('transfers.filterScope')}>
-          <option value="open">{t('orderAdvance.scopeOpen')}</option>
-          <option value="closed">{t('orderAdvance.scopeClosed')}</option>
-          <option value="all">{t('orderAdvance.scopeAll')}</option>
-        </select>
-      </div>
-      <p className="page-intro">{t('orderAdvance.incomingIntro')}</p>
-      {rows === null ? (
+    <section className="table-card order-advance-card" aria-labelledby="order-advance-in-title">
+      <SectionHead
+        id="order-advance-in-title"
+        title={t('orderAdvance.incomingTitle')}
+        count={loadError ? null : rows?.length}
+        scope={scope}
+        setScope={setScope}
+      />
+      <p className="order-advance-card__intro">{t('orderAdvance.incomingIntro')}</p>
+      {loadError ? (
+        <LoadFailed text={loadError} onRetry={load} />
+      ) : rows === null ? (
         <p className="form-hint">{t('actions.loadingPage', { ns: 'common' })}</p>
       ) : rows.length === 0 ? (
         <p className="form-hint">{t('orderAdvance.noneIncoming')}</p>
@@ -556,16 +596,18 @@ export function OrderAdvanceRefunds({ canRecord, canFix, notify }) {
   const [scope, setScope] = useState('open');
   const [rows, setRows] = useState(null);
   const [panel, setPanel] = useState({ id: 0, kind: '' });
+  const [loadError, setLoadError] = useState('');
 
   const load = useCallback(async () => {
     try {
       const res = await api.get('/order-advances/refunds/', { params: { scope } });
       setRows(res.data || []);
+      setLoadError('');
     } catch (err) {
       setRows([]);
-      notify(refusalText(err, t, 'orderAdvance.errLoad'), 'error');
+      setLoadError(t('orderAdvance.errLoadRefunds'));
     }
-  }, [scope, notify, t]);
+  }, [scope, t]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -592,16 +634,18 @@ export function OrderAdvanceRefunds({ canRecord, canFix, notify }) {
   const toggle = (id, kind) => setPanel(panel.id === id && panel.kind === kind ? { id: 0, kind: '' } : { id, kind });
 
   return (
-    <section className="order-advance-section" aria-labelledby="order-advance-out-title">
-      <div className="order-advance-section__head">
-        <h2 id="order-advance-out-title">{t('orderAdvance.refundsTitle')}</h2>
-        <select value={scope} onChange={(e) => setScope(e.target.value)} aria-label={t('transfers.filterScope')}>
-          <option value="open">{t('orderAdvance.scopeOpen')}</option>
-          <option value="closed">{t('orderAdvance.scopeClosed')}</option>
-          <option value="all">{t('orderAdvance.scopeAll')}</option>
-        </select>
-      </div>
-      {rows === null ? (
+    <section className="table-card order-advance-card" aria-labelledby="order-advance-out-title">
+      <SectionHead
+        id="order-advance-out-title"
+        title={t('orderAdvance.refundsTitle')}
+        count={loadError ? null : rows?.length}
+        scope={scope}
+        setScope={setScope}
+      />
+      <p className="order-advance-card__intro">{t('orderAdvance.refundsIntro')}</p>
+      {loadError ? (
+        <LoadFailed text={loadError} onRetry={load} />
+      ) : rows === null ? (
         <p className="form-hint">{t('actions.loadingPage', { ns: 'common' })}</p>
       ) : rows.length === 0 ? (
         <p className="form-hint">{t('orderAdvance.noneRefunds')}</p>

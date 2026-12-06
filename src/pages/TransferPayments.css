@@ -363,12 +363,21 @@
   color: #1f2937;
 }
 
-/* An order's perechisleniye advance (2026-12-06): its own section under each tab. */
-.order-advance-section { margin-top: 28px; }
-.order-advance-section__head {
-  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+/* An order's perechisleniye advance (2026-12-06): a card like Billing's own tables. */
+.order-advance-card { margin-bottom: 20px; }
+.order-advance-card__toolbar { flex-wrap: wrap; gap: 12px; }
+.order-advance-card__scope { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+.order-advance-card__scope label { color: #4a5568; font-weight: 600; margin: 0; }
+.order-advance-card__scope select {
+  padding: 6px 10px; border: 1px solid #cbd5e0; border-radius: 6px; background: #fff;
+  font-size: 0.9rem; min-width: 140px;
 }
-.order-advance-section__head h2 { font-size: 1.15rem; margin: 0; }
+.order-advance-card__intro { margin: 0 0 12px; color: #4a5568; font-size: 0.9rem; max-width: 70ch; }
+.order-advance-card__error {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 14px; border-radius: 6px; background: #fef2f2; border: 1px solid #fecaca;
+  color: #991b1b; font-size: 0.9rem;
+}
 .transfer-pill--expected, .transfer-pill--open { background: #f1f5f9; color: #334155; }
 .transfer-pill--received { background: #dcfce7; color: #166534; }
 .transfer-pill--closed, .transfer-pill--cancelled { background: #e5e7eb; color: #4b5563; }

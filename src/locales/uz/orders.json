@@ -79,6 +79,8 @@
     "advanceBankLabel": "Perechisleniye (so'm)",
     "advanceBankShare": "perechisleniye {{amount}}",
     "advanceBankArrived": "Pul tushgan: {{amount}}, {{date}}, hujjat {{doc}}. Buyurtma saqlanganda bankka bitta kirim yoziladi.",
+    "advanceBankArrivedShort": "Tushgan: {{amount}} · {{date}} · hujjat {{doc}}",
+    "advanceBankSaveHint": "Buyurtma saqlanganda bankka bitta kirim yoziladi.",
     "advanceBankChange": "O'zgartirish",
     "advanceBankUndo": "Bekor qilish",
     "advanceBankDuplicate": "Shunga o'xshash bank tushumi allaqachon yozilgan ({{date}}, {{amount}} so'm). Bu boshqa tushummi? OK — yana yozish."

@@ -126,3 +126,18 @@ it('the Kreditorlik window sends "later" by default and "now" with the bank line
   expect(api.post.mock.calls[1][1].value_date).toBeTruthy();
   expect(onDone).toHaveBeenCalled();
 });
+
+it('a failed load says so inside the card, not on the page banner, and can be retried', async () => {
+  // Staging 2026-12-06: a 404 here painted "Ma'lumotni yuklab bo'lmadi" across the whole Billing page.
+  api.get.mockRejectedValueOnce({ response: { status: 404, data: { detail: 'Not found.' } } });
+  api.get.mockResolvedValue({ data: [EXPECTED_ROW] });
+  const pageBanner = jest.fn();
+  await act(async () => { root.render(<OrderAdvanceIncoming canRecord canFix notify={pageBanner} />); });
+  await settle();
+  expect(container.querySelector('[role="alert"]').textContent).toContain('orderAdvance.errLoadIncoming');
+  expect(pageBanner).not.toHaveBeenCalled();
+  await click(buttons('orderAdvance.actRetry')[0]);
+  await settle();
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.textContent).toContain('#11–12');
+});

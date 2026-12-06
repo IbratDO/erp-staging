@@ -79,6 +79,8 @@
     "advanceBankLabel": "Перечисление (сум)",
     "advanceBankShare": "перечисление {{amount}}",
     "advanceBankArrived": "Деньги поступили: {{amount}}, {{date}}, документ {{doc}}. При сохранении заказа в банк запишется одно поступление.",
+    "advanceBankArrivedShort": "Поступило: {{amount}} · {{date}} · документ {{doc}}",
+    "advanceBankSaveHint": "При сохранении заказа в банк запишется одно поступление.",
     "advanceBankChange": "Изменить",
     "advanceBankUndo": "Отменить",
     "advanceBankDuplicate": "Похожее банковское поступление уже записано ({{date}}, {{amount}} сум). Это другое поступление? OK — записать ещё раз."

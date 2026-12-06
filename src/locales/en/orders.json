@@ -79,6 +79,8 @@
     "advanceBankLabel": "Bank transfer (UZS)",
     "advanceBankShare": "bank transfer {{amount}}",
     "advanceBankArrived": "Received: {{amount}}, {{date}}, document {{doc}}. One bank receipt is booked when the order is saved.",
+    "advanceBankArrivedShort": "Received: {{amount}} · {{date}} · document {{doc}}",
+    "advanceBankSaveHint": "One bank receipt is booked when the order is saved.",
     "advanceBankChange": "Change",
     "advanceBankUndo": "Undo",
     "advanceBankDuplicate": "A similar bank receipt is already recorded ({{date}}, {{amount}} UZS). Is this a different one? OK to record it again."

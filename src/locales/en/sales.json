@@ -875,6 +875,10 @@
     "refundPaid": "Wire recorded.",
     "refundSent": "Refund sent to Billing.",
     "withdrawn": "The open part went back to the order.",
+    "refundsIntro": "Refunds marked \"Wire later\" in Payables. Once the money is sent to the customer, confirm it here — in parts if need be.",
+    "errLoadIncoming": "Could not load order advances.",
+    "errLoadRefunds": "Could not load advance refunds.",
+    "actRetry": "Try again",
     "errLoad": "Could not load the data.",
     "errSave": "Could not save.",
     "errMoreThanAgreed": "Cannot be more than the agreed {{total}}."

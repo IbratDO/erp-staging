@@ -2615,3 +2615,91 @@ input.batch-sale-lines__control[type='number']::-webkit-outer-spin-button {
   font-size: 0.85rem;
   font-style: italic;
 }
+
+/* The order form's bank advance: "Keyin to'lanadi" / "Pul tushgan", on its own line under the
+   four advance boxes so they stay level. */
+.orders-bank-status {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 10px 12px;
+  margin-top: -4px;
+  background: #fffdf3;
+  border: 1px solid #f3e3a6;
+  border-radius: 8px;
+}
+
+.orders-bank-switch {
+  display: inline-flex;
+  border: 1px solid #cbd5e0;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.orders-bank-option {
+  appearance: none;
+  border: 0;
+  background: #fff;
+  color: #4a5568;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.orders-bank-option + .orders-bank-option {
+  border-left: 1px solid #cbd5e0;
+}
+
+.orders-bank-option:hover {
+  background: #f7fafc;
+}
+
+.orders-bank-option.is-expected {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.orders-bank-option.is-arrived {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.orders-bank-option:focus-visible {
+  outline: 2px solid #3182ce;
+  outline-offset: -2px;
+}
+
+.orders-bank-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 13px;
+  color: #2d3748;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.orders-bank-hint {
+  font-size: 12px;
+  color: #718096;
+  flex-basis: 100%;
+}
+
+.orders-bank-link {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: #2b6cb0;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}

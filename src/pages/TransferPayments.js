@@ -977,6 +977,11 @@ const TransferPayments = () => {
       {error ? <div className="notification-banner error">{error}</div> : null}
       {message ? <div className="notification-banner success">{message}</div> : null}
 
+      {/* Orders whose advance was agreed by bank transfer (spec 2026-12-06): their own card,
+          because an order is not a sale -- nothing is owed for goods yet. Above the sales table,
+          which is long; at the foot of the page nobody found it. */}
+      <OrderAdvanceIncoming canRecord={canRecord} canFix={canFix} notify={notify} />
+
       <div className="table-card">
         <div className="table-card__toolbar table-card__toolbar--with-title">
           <h2>
@@ -1150,9 +1155,6 @@ const TransferPayments = () => {
           </div>
         )}
       </div>
-      {/* Orders whose advance was agreed by bank transfer (spec 2026-12-06): their own rows,
-          because an order is not a sale -- nothing is owed for goods yet. */}
-      <OrderAdvanceIncoming canRecord={canRecord} canFix={canFix} notify={notify} />
       </>
       ) : null}
     </div>
