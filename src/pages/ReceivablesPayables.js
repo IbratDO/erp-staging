@@ -1129,70 +1129,78 @@ const ReceivablesPayables = () => {
         </div>
       </FilterPanel>
 
+      {/* Kreditorlik's "Perechisleniyeni qaytarish" window. Outside both tabs on purpose: it sat
+          inside the Debitorlik block while its button is on Kreditorlik, so pressing it set the
+          order and showed nothing (staging UAT, 2026-12-06).
+          Guarded, not just `open={...}`: JSX children are built before Modal ever runs, so a
+          body that reads the target crashes the page the moment there is no target. */}
+      {bankRefundOrder ? (
+        <BankAdvanceRefundModal
+          orderId={bankRefundOrder}
+          onClose={() => setBankRefundOrder(0)}
+          onDone={(msg) => {
+            setBankRefundOrder(0);
+            alert(msg);
+            fetchPayables();
+          }}
+        />
+      ) : null}
+
+      {/* Kreditorlik's stock-purchase debt window: outside both tabs for the same reason. */}
+      {stockDebtTarget && (
+        <Modal
+          open
+          onClose={() => setStockDebtTarget(null)}
+          closeLabel={t('actions.close', { ns: 'common' })}
+          closeOnBackdrop={false}
+          title={t('stockDebt.title')}
+        >
+          <p style={{ color: '#666', marginBottom: '12px', fontSize: '0.92rem' }}>
+            {t('stockDebt.hint', {
+              product: stockDebtTarget.inventory_batch_detail?.product || '',
+            })}
+          </p>
+          <BusyForm onSubmit={settleStockDebt}>
+            {/* One picker per currency, and only for a currency this debt is actually in:
+                a purchase priced wholly in som is never asked which dollar account pays. */}
+            {parseFloat(stockDebtTarget.amount_uzs) > 0 && (
+              <AccountSelect
+                id="stock-debt-uzs-account"
+                currency="UZS"
+                value={stockDebtAccounts.uzs}
+                onChange={(v) => setStockDebtAccounts((prev) => ({ ...prev, uzs: v }))}
+              />
+            )}
+            {parseFloat(stockDebtTarget.amount_usd) > 0 && (
+              <AccountSelect
+                id="stock-debt-usd-account"
+                currency="USD"
+                value={stockDebtAccounts.usd}
+                onChange={(v) => setStockDebtAccounts((prev) => ({ ...prev, usd: v }))}
+              />
+            )}
+            <div className="form-actions">
+              <SubmitButton className="btn-primary">
+                {t('stockDebt.confirm')}
+              </SubmitButton>
+              <button
+                type="button"
+                className="btn-edit"
+                onClick={() => setStockDebtTarget(null)}
+              >
+                {t('actions.cancel', { ns: 'common' })}
+              </button>
+            </div>
+          </BusyForm>
+        </Modal>
+      )}
+
       {/* Receivables Table */}
       {activeTab === 'receivables' && (
         <>
           {/* Guarded, not just `open={...}`: JSX children are built before Modal ever runs,
               so a body that reads the target crashes the page the moment there is no target.
               `open` alone decides what is shown; only the guard decides what is built. */}
-          {bankRefundOrder ? (
-            <BankAdvanceRefundModal
-              orderId={bankRefundOrder}
-              onClose={() => setBankRefundOrder(0)}
-              onDone={(msg) => {
-                setBankRefundOrder(0);
-                alert(msg);
-                fetchPayables();
-              }}
-            />
-          ) : null}
-          {stockDebtTarget && (
-            <Modal
-              open
-              onClose={() => setStockDebtTarget(null)}
-              closeLabel={t('actions.close', { ns: 'common' })}
-              closeOnBackdrop={false}
-              title={t('stockDebt.title')}
-            >
-              <p style={{ color: '#666', marginBottom: '12px', fontSize: '0.92rem' }}>
-                {t('stockDebt.hint', {
-                  product: stockDebtTarget.inventory_batch_detail?.product || '',
-                })}
-              </p>
-              <BusyForm onSubmit={settleStockDebt}>
-                {/* One picker per currency, and only for a currency this debt is actually in:
-                    a purchase priced wholly in som is never asked which dollar account pays. */}
-                {parseFloat(stockDebtTarget.amount_uzs) > 0 && (
-                  <AccountSelect
-                    id="stock-debt-uzs-account"
-                    currency="UZS"
-                    value={stockDebtAccounts.uzs}
-                    onChange={(v) => setStockDebtAccounts((prev) => ({ ...prev, uzs: v }))}
-                  />
-                )}
-                {parseFloat(stockDebtTarget.amount_usd) > 0 && (
-                  <AccountSelect
-                    id="stock-debt-usd-account"
-                    currency="USD"
-                    value={stockDebtAccounts.usd}
-                    onChange={(v) => setStockDebtAccounts((prev) => ({ ...prev, usd: v }))}
-                  />
-                )}
-                <div className="form-actions">
-                  <SubmitButton className="btn-primary">
-                    {t('stockDebt.confirm')}
-                  </SubmitButton>
-                  <button
-                    type="button"
-                    className="btn-edit"
-                    onClick={() => setStockDebtTarget(null)}
-                  >
-                    {t('actions.cancel', { ns: 'common' })}
-                  </button>
-                </div>
-              </BusyForm>
-            </Modal>
-          )}
           {collectTarget && canCollect && (
             <Modal
               open
