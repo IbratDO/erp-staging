@@ -3108,6 +3108,23 @@ const Sales = () => {
                   readOnly
                   style={{ backgroundColor: '#f5f5f5', cursor: 'not-allowed' }}
                 />
+                {(() => {
+                  // The order's bank advance still on its way (spec 2026-12-06, §5). Shown apart:
+                  // it is not money yet, so it does not lower what is due now. Completing the sale
+                  // stops the order waiting for it -- the customer pays it now, or it is entered
+                  // here as a transfer still to come, never both.
+                  const saleRow = sales.find((s) => s.id === completeFromOrderData.saleId);
+                  const bank = saleRow?.order_bank_advance;
+                  if (!bank) return null;
+                  return (
+                    <small className="form-hint" data-testid="order-bank-advance-hint">
+                      {t('completeFromOrder.bankAdvance', {
+                        applied: formatDisplayAmount(bank.applied, 'UZS'),
+                        expected: formatDisplayAmount(bank.expected, 'UZS'),
+                      })}
+                    </small>
+                  );
+                })()}
               </div>
               {/* Deposit fields for Reserved sales */}
               {completeFromOrderData.sale_type === 'reserved' && (

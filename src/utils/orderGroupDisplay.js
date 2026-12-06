@@ -85,6 +85,8 @@ export function aggregateGroupOrders(groupOrders) {
       weightTotal: 0,
       advanceUsd: 0,
       advanceUzs: 0,
+      bankUzs: 0,
+      bankExpected: 0,
       statuses: [],
       activeStatuses: [],
       cancelledCount: 0,
@@ -137,13 +139,23 @@ export function aggregateGroupOrders(groupOrders) {
     0,
   );
   const weightTotal = activeOrders.reduce((sum, o) => sum + (parseFloat(o.weight) || 0), 0);
-  const advanceUsd = activeOrders.reduce(
-    (sum, o) => sum + ((o.advance_payment_currency || 'USD') === 'USD' ? parseFloat(o.advance_payment_amount) || 0 : 0),
-    0,
-  );
-  const advanceUzs = activeOrders.reduce(
-    (sum, o) => sum + (o.advance_payment_currency === 'UZS' ? parseFloat(o.advance_payment_amount) || 0 : 0),
-    0,
+  // The cash advance in its two legs. MIXED keeps the dollars in `advance_payment_amount` and the
+  // som in `advance_payment_amount_uzs` (`finance_utils.order_advance_legs`); reading only the
+  // single-currency labels dropped a mixed advance from the row altogether.
+  const advanceUsd = activeOrders.reduce((sum, o) => {
+    const ccy = o.advance_payment_currency || 'USD';
+    return sum + (ccy === 'USD' || ccy === 'MIXED' ? parseFloat(o.advance_payment_amount) || 0 : 0);
+  }, 0);
+  const advanceUzs = activeOrders.reduce((sum, o) => {
+    const ccy = o.advance_payment_currency;
+    if (ccy === 'UZS') return sum + (parseFloat(o.advance_payment_amount) || 0);
+    if (ccy === 'MIXED') return sum + (parseFloat(o.advance_payment_amount_uzs) || 0);
+    return sum;
+  }, 0);
+  // The perechisleniye part (2026-12-06): what was agreed, and what Billing still waits for.
+  const bankUzs = activeOrders.reduce((sum, o) => sum + (parseFloat(o.advance_bank_uzs) || 0), 0);
+  const bankExpected = groupOrders.reduce(
+    (sum, o) => sum + (parseFloat(o.bank_advance?.expected) || 0), 0,
   );
   const statuses = [...new Set(groupOrders.map((o) => o.status))];
   const activeStatuses = [...new Set(activeOrders.map((o) => o.status))];
@@ -165,6 +177,8 @@ export function aggregateGroupOrders(groupOrders) {
     weightTotal,
     advanceUsd,
     advanceUzs,
+    bankUzs,
+    bankExpected,
     statuses,
     activeStatuses,
     // Cancelled lines are excluded from the badge, so their count is surfaced separately —

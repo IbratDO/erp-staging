@@ -75,7 +75,13 @@
     "advanceArrived": "Pul tushgan",
     "advanceExpected": "Keyin to'lanadi",
     "advanceArrivedHint": "Pul bank hisobiga darhol kiritiladi.",
-    "advanceExpectedHint": "Pul hali kelmagan, shuning uchun hech narsa yozilmaydi — kelganda “Qabul qilish” bosiladi."
+    "advanceExpectedHint": "Pul hali kelmagan: Billing'da kutilayotgan kirim sifatida ko'rinadi, kelganda buxgalter qayd etadi.",
+    "advanceBankLabel": "Perechisleniye (so'm)",
+    "advanceBankShare": "perechisleniye {{amount}}",
+    "advanceBankArrived": "Pul tushgan: {{amount}}, {{date}}, hujjat {{doc}}. Buyurtma saqlanganda bankka bitta kirim yoziladi.",
+    "advanceBankChange": "O'zgartirish",
+    "advanceBankUndo": "Bekor qilish",
+    "advanceBankDuplicate": "Shunga o'xshash bank tushumi allaqachon yozilgan ({{date}}, {{amount}} so'm). Bu boshqa tushummi? OK — yana yozish."
   },
   "categoryTypes": {
     "sports": "Sport",
@@ -272,7 +278,9 @@
     "noCustomer": "Mijoz yo‘q",
     "advance": "Oldindan to‘lov:",
     "advanceExpected": "(kutilmoqda)",
-    "advanceReceive": "Qabul qilish"
+    "advanceReceive": "Qabul qilish",
+    "advanceBank": "Perechisleniye avansi:",
+    "advanceBankExpected": "(kutilmoqda {{amount}})"
   },
   "notifications": {
     "telephoneRequired": "Telefon majburiy.",

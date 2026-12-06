@@ -362,3 +362,15 @@
 .transfer-page .data-table tfoot td {
   color: #1f2937;
 }
+
+/* An order's perechisleniye advance (2026-12-06): its own section under each tab. */
+.order-advance-section { margin-top: 28px; }
+.order-advance-section__head {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+}
+.order-advance-section__head h2 { font-size: 1.15rem; margin: 0; }
+.transfer-pill--expected, .transfer-pill--open { background: #f1f5f9; color: #334155; }
+.transfer-pill--received { background: #dcfce7; color: #166534; }
+.transfer-pill--closed, .transfer-pill--cancelled { background: #e5e7eb; color: #4b5563; }
+.order-advance-modes { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 0; }
+.order-advance-refund-list { margin: 8px 0 12px; padding-left: 18px; font-size: 0.9rem; }

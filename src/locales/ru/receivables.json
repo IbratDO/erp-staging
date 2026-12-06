@@ -97,7 +97,9 @@
     "cancelDispatchFee": "Отменить оплату курьеру",
     "reimburseCourierChange": "Возместить",
     "settleStockPurchase": "Оплатить",
-    "paidOnBilling": "Оплачивается на странице Billing"
+    "paidOnBilling": "Оплачивается на странице Billing",
+    "returnBankDeposit": "Вернуть перечисление",
+    "prepaidByBank": "Аванс перечислением; ожидает в Billing: {{open}}"
   },
   "saleTypes": {
     "bought_from_shop": "В магазине",

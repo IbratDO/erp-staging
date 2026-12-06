@@ -97,7 +97,9 @@
     "cancelDispatchFee": "Cancel courier fee",
     "reimburseCourierChange": "Reimburse",
     "settleStockPurchase": "Pay",
-    "paidOnBilling": "Paid on the Billing page"
+    "paidOnBilling": "Paid on the Billing page",
+    "returnBankDeposit": "Return bank transfer",
+    "prepaidByBank": "Bank advance; waiting on Billing: {{open}}"
   },
   "saleTypes": {
     "bought_from_shop": "Shop",

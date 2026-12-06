@@ -24,6 +24,7 @@ import { isTransferBucket } from '../utils/ledgerBuckets';
 import { usePermissions } from '../hooks/usePermissions';
 import AmountInput from '../components/AmountInput';
 import AccountSelect from '../components/AccountSelect';
+import { BankAdvanceRefundModal } from '../components/OrderAdvancePanels';
 import FilterPanel from '../components/FilterPanel';
 import BusyForm, { SubmitButton } from '../components/BusyForm';
 import ActionButton from '../components/ActionButton';
@@ -642,6 +643,9 @@ const ReceivablesPayables = () => {
     }
   };
 
+  // The bank part of a deposit goes back by wire, chosen in its own window (spec 2026-12-06).
+  const [bankRefundOrder, setBankRefundOrder] = useState(0);
+
   const handleRefundCustomerDeposit = async (payable) => {
     const orderId = payable.order_detail?.id || payable.order;
     if (!orderId) return;
@@ -1131,6 +1135,17 @@ const ReceivablesPayables = () => {
           {/* Guarded, not just `open={...}`: JSX children are built before Modal ever runs,
               so a body that reads the target crashes the page the moment there is no target.
               `open` alone decides what is shown; only the guard decides what is built. */}
+          {bankRefundOrder ? (
+            <BankAdvanceRefundModal
+              orderId={bankRefundOrder}
+              onClose={() => setBankRefundOrder(0)}
+              onDone={(msg) => {
+                setBankRefundOrder(0);
+                alert(msg);
+                fetchPayables();
+              }}
+            />
+          ) : null}
           {stockDebtTarget && (
             <Modal
               open
@@ -1411,7 +1426,13 @@ const ReceivablesPayables = () => {
                     <td style={{ fontWeight: '600', color: isDeposit ? '#5e35b1' : '#dc3545' }}>
                       {formatPayableAmount(payable)}
                       {isDeposit && (
-                        <div style={{ fontSize: '0.78em', color: '#666', fontWeight: 400 }}>{t('payablesTable.prepaidByCustomer')}</div>
+                        <div style={{ fontSize: '0.78em', color: '#666', fontWeight: 400 }}>
+                          {payable.deposit_source === 'bank'
+                            ? t('payablesTable.prepaidByBank', {
+                              open: formatDisplayAmount(payable.bank_advance?.refund_open || 0, 'UZS'),
+                            })
+                            : t('payablesTable.prepaidByCustomer')}
+                        </div>
                       )}
                     </td>
                     <td>{payableCurrencyLabel(payable, uzsLabel, usdLabel)}</td>
@@ -1442,6 +1463,14 @@ const ReceivablesPayables = () => {
                           >
                             {t('payablesTable.settleStockPurchase')}
                           </ActionButton>
+                        ) : isDeposit && canRefundDeposit && payable.deposit_source === 'bank' ? (
+                          <button
+                            type="button"
+                            className="btn-edit"
+                            onClick={() => setBankRefundOrder(payable.order_detail?.id || payable.order)}
+                          >
+                            {t('payablesTable.returnBankDeposit')}
+                          </button>
                         ) : isDeposit && canRefundDeposit ? (
                           <ActionButton
                             type="button"

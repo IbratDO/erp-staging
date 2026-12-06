@@ -75,7 +75,13 @@
     "advanceArrived": "Already received",
     "advanceExpected": "Expected later",
     "advanceArrivedHint": "The som goes straight into the bank account.",
-    "advanceExpectedHint": "Nothing is recorded while the money is only expected — press \"Receive\" when it arrives."
+    "advanceExpectedHint": "Not received yet: Billing shows it as an expected receipt, and the accountant records it when it lands.",
+    "advanceBankLabel": "Bank transfer (UZS)",
+    "advanceBankShare": "bank transfer {{amount}}",
+    "advanceBankArrived": "Received: {{amount}}, {{date}}, document {{doc}}. One bank receipt is booked when the order is saved.",
+    "advanceBankChange": "Change",
+    "advanceBankUndo": "Undo",
+    "advanceBankDuplicate": "A similar bank receipt is already recorded ({{date}}, {{amount}} UZS). Is this a different one? OK to record it again."
   },
   "categoryTypes": {
     "sports": "Sports",
@@ -272,7 +278,9 @@
     "noCustomer": "No customer",
     "advance": "Advance:",
     "advanceExpected": "(expected)",
-    "advanceReceive": "Receive"
+    "advanceReceive": "Receive",
+    "advanceBank": "Bank advance:",
+    "advanceBankExpected": "({{amount}} expected)"
   },
   "notifications": {
     "telephoneRequired": "Telephone is required.",

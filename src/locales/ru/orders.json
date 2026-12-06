@@ -75,7 +75,13 @@
     "advanceArrived": "Деньги поступили",
     "advanceExpected": "Оплатит позже",
     "advanceArrivedHint": "Деньги сразу зачисляются на банковский счёт.",
-    "advanceExpectedHint": "Денег ещё нет, поэтому ничего не записывается — после поступления нажмите «Принять»."
+    "advanceExpectedHint": "Денег ещё нет: в Billing это видно как ожидаемое поступление, бухгалтер отметит его, когда деньги придут.",
+    "advanceBankLabel": "Перечисление (сум)",
+    "advanceBankShare": "перечисление {{amount}}",
+    "advanceBankArrived": "Деньги поступили: {{amount}}, {{date}}, документ {{doc}}. При сохранении заказа в банк запишется одно поступление.",
+    "advanceBankChange": "Изменить",
+    "advanceBankUndo": "Отменить",
+    "advanceBankDuplicate": "Похожее банковское поступление уже записано ({{date}}, {{amount}} сум). Это другое поступление? OK — записать ещё раз."
   },
   "categoryTypes": {
     "sports": "Спорт",
@@ -272,7 +278,9 @@
     "noCustomer": "Без клиента",
     "advance": "Предоплата:",
     "advanceExpected": "(ожидается)",
-    "advanceReceive": "Принять"
+    "advanceReceive": "Принять",
+    "advanceBank": "Аванс перечислением:",
+    "advanceBankExpected": "(ожидается {{amount}})"
   },
   "notifications": {
     "telephoneRequired": "Телефон обязателен.",

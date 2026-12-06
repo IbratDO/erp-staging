@@ -97,7 +97,9 @@
     "cancelDispatchFee": "Kuryer haqini bekor qilish",
     "reimburseCourierChange": "Qaytarish",
     "settleStockPurchase": "To'lash",
-    "paidOnBilling": "Billing sahifasida to'lanadi"
+    "paidOnBilling": "Billing sahifasida to'lanadi",
+    "returnBankDeposit": "Perechisleniyeni qaytarish",
+    "prepaidByBank": "Perechisleniye avansi; Billing'da kutilmoqda: {{open}}"
   },
   "saleTypes": {
     "bought_from_shop": "Do‘kon",

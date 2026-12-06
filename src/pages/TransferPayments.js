@@ -6,6 +6,7 @@ import BillingPayablesTable from '../components/BillingPayablesTable';
 import FilterPanel from '../components/FilterPanel';
 import SortableTh from '../components/SortableTh';
 import { GroupHistoryPanel, GroupReceiptPanel } from '../components/TransferGroupPanels';
+import { OrderAdvanceIncoming, OrderAdvanceRefunds } from '../components/OrderAdvancePanels';
 import api from '../utils/api';
 import { formatPlainAmount } from '../utils/currencyFormat';
 import { formatAppDate } from '../utils/localeFormat';
@@ -280,6 +281,11 @@ const TransferPayments = () => {
 
   const say = (text) => { setMessage(text); setError(''); };
   const refuse = (text) => { setError(text); setMessage(''); };
+  // Stable, because the order-advance sections load in an effect that depends on it -- a fresh
+  // function every render would refetch on every render.
+  const notify = useCallback((text, kind) => {
+    if (kind === 'error') { setError(text); setMessage(''); } else { setMessage(text); setError(''); }
+  }, []);
 
   const openReceipt = (row) => {
     setReceiptFor(row.id === receiptFor ? 0 : row.id);
@@ -855,7 +861,15 @@ const TransferPayments = () => {
         ) : null}
       </div>
 
-      {activeTab === 'pay' && canSeePayables ? <BillingPayablesTable /> : null}
+      {activeTab === 'pay' && canSeePayables ? (
+        <>
+          {error ? <div className="notification-banner error">{error}</div> : null}
+          {message ? <div className="notification-banner success">{message}</div> : null}
+          {/* Bank advances being sent back (spec 2026-12-06): opened from Kreditorlik, paid here. */}
+          <OrderAdvanceRefunds canRecord={canRecord} canFix={canFix} notify={notify} />
+          <BillingPayablesTable />
+        </>
+      ) : null}
 
       {activeTab === 'receive' || !canSeePayables ? (
       <>
@@ -1136,6 +1150,9 @@ const TransferPayments = () => {
           </div>
         )}
       </div>
+      {/* Orders whose advance was agreed by bank transfer (spec 2026-12-06): their own rows,
+          because an order is not a sale -- nothing is owed for goods yet. */}
+      <OrderAdvanceIncoming canRecord={canRecord} canFix={canFix} notify={notify} />
       </>
       ) : null}
     </div>
