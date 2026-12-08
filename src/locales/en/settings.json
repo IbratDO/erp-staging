@@ -101,7 +101,21 @@
     "serviceId": "",
     "title": "Humo — payment terminal (Rahmat)",
     "terminalSerial": "Terminal serial number",
-    "terminalSerialHint": "Shown on the terminal under Settings → Integration, e.g. P3B825AGJ2217."
+    "terminalSerialHint": "Shown on the terminal under Settings → Integration, e.g. P3B825AGJ2217.",
+    "fiscalMode": "The terminal has a fiscal module",
+    "fiscalModeHint": "When on, every Humo payment prints the fiscal receipt for the whole sale: the items, the MXIK code and how it was paid. A terminal with a fiscal module does not accept a bare card payment.",
+    "mxikCode": "MXIK (IKPU) code",
+    "mxikHint": "17 digits, from tasnif.soliq.uz. Put on every line of the receipt.",
+    "packageCode": "Package code",
+    "packageCodeHint": "The package code for that MXIK code from tasnif.soliq.uz, digits only.",
+    "packageName": "Package name",
+    "packageNameHint": "As printed on the receipt, e.g. dona.",
+    "vatPercent": "VAT rate, %",
+    "vatHint": "Usually 12. Enter 0 if the shop does not pay VAT.",
+    "ownerType": "Kind of goods",
+    "ownerResell": "Bought and resold",
+    "ownerMade": "Own production",
+    "ownerService": "Service"
   },
   "groups": {
     "shop": "Shop",

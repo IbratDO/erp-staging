@@ -624,7 +624,9 @@
     "failTerminalCancelled": "The payment was cancelled before the terminal started it. No money was taken.",
     "failTerminalNotCollected": "The terminal has not picked up the payment. Check that it is on and in integration mode.",
     "failTerminalRejected": "The terminal server refused the request. No money was taken. Check the Humo settings.",
-    "failTerminalUnclear": "The terminal did not give a clear answer. The card may have been charged."
+    "failTerminalUnclear": "The terminal did not give a clear answer. The card may have been charged.",
+    "fiscalReceipt": "Fiscal receipt",
+    "fiscalReceiptLink": "view on soliq.uz"
   },
   "gatewayPage": {
     "askAboutId": "Ask {{provider}}",

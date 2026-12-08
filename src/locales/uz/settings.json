@@ -101,7 +101,21 @@
     "serviceId": "",
     "title": "Humo — to'lov terminali (Rahmat)",
     "terminalSerial": "Terminal seriya raqami",
-    "terminalSerialHint": "Terminalda Sozlamalar → Integratsiya bo'limida ko'rsatilgan, masalan P3B825AGJ2217."
+    "terminalSerialHint": "Terminalda Sozlamalar → Integratsiya bo'limida ko'rsatilgan, masalan P3B825AGJ2217.",
+    "fiscalMode": "Terminalda fiskal modul bor",
+    "fiscalModeHint": "Yoqilgan bo'lsa, har bir Humo to'lovi butun sotuvning fiskal chekini chiqaradi: mahsulotlar, MXIK kodi va to'lov turlari bilan. Fiskal modulli terminal oddiy karta to'lovini qabul qilmaydi.",
+    "mxikCode": "MXIK (IKPU) kodi",
+    "mxikHint": "17 ta raqam, tasnif.soliq.uz dan. Chekdagi har bir mahsulotga shu kod qo'yiladi.",
+    "packageCode": "Qadoq (o'lchov) kodi",
+    "packageCodeHint": "Shu MXIK kodi uchun tasnif.soliq.uz dagi qadoq kodi, faqat raqamlar.",
+    "packageName": "Qadoq nomi",
+    "packageNameHint": "Chekda chiqadigan nom, masalan: dona.",
+    "vatPercent": "QQS stavkasi, %",
+    "vatHint": "Odatda 12. QQS to'lovchisi bo'lmasangiz 0 yozing.",
+    "ownerType": "Mahsulot turi",
+    "ownerResell": "Sotib olib, sotiladi",
+    "ownerMade": "O'zimiz ishlab chiqaramiz",
+    "ownerService": "Xizmat"
   },
   "groups": {
     "shop": "Do‘kon",

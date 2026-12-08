@@ -66,6 +66,16 @@ export const toAmount = (value) => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
+/**
+ * The som typed into every non-cash box except `provider`'s own.
+ *
+ * A fiscal terminal's receipt must say how the whole sale was paid (fiscal guide §5.2), so a Humo
+ * charge reports what else is arriving without cash; the server counts the remainder as cash.
+ */
+export const cashlessBesides = (amounts, provider) => ROW_METHODS
+  .filter((m) => m !== provider && m !== 'cash' && m !== 'cash_usd')
+  .reduce((sum, m) => sum + toAmount(amounts?.[m]), 0);
+
 /** What has been put on methods other than cash. */
 export const enteredTotal = (amounts = {}) => ENTERED_METHODS
   .reduce((sum, method) => sum + toAmount(amounts[method]), 0);

@@ -4,6 +4,7 @@ import api from '../utils/api';
 import gatewayApi from '../utils/gatewayPayApi';
 import {
   cashShare,
+  cashlessBesides,
   methodsSettled,
   overAllocated,
   parseGrouped,
@@ -65,6 +66,9 @@ export default function useGatewayMethods({
   uzsForSplit = 0,
   usdPosted = 0,
   dueUzs = 0,
+  // The som going to the bank by transfer. Not part of `uzsForSplit`, but on a fiscal terminal the
+  // receipt covers the whole sale, so it is reported as cashless alongside the other boxes.
+  transferUzs = 0,
   t,
   showNotification,
 }) {
@@ -235,6 +239,9 @@ export default function useGatewayMethods({
     try {
       const { data } = await gatewayApi.charge(api, {
         otpData, amountUzs, idempotencyKey, provider: scanProvider, saleId, saleGroupId,
+        cashlessUzs: isTerminalProvider(scanProvider)
+          ? cashlessBesides(methodAmounts, scanProvider) + (Number(transferUzs) || 0)
+          : 0,
       });
       setLastPayment(data);
       await reload();
@@ -255,7 +262,8 @@ export default function useGatewayMethods({
     } finally {
       setBusy(false);
     }
-  }, [scanProvider, saleId, saleGroupId, reload, announce, pollTerminal, t]);
+  }, [scanProvider, saleId, saleGroupId, methodAmounts, transferUzs, reload, announce,
+    pollTerminal, t]);
 
   /** Resume asking about a terminal payment that was already in flight when the window opened. */
   useEffect(() => {
@@ -393,6 +401,8 @@ export default function useGatewayMethods({
       cancel: t('gateway.cancelTerminal'),
       cancelHint: t('gateway.cancelTerminalHint'),
       paidCard: t('gateway.paidCard'),
+      fiscalReceipt: t('gateway.fiscalReceipt'),
+      fiscalReceiptLink: t('gateway.fiscalReceiptLink'),
       timedOutTitle: t('gateway.terminalTimedOutTitle'),
       timedOutBody: t('gateway.terminalTimedOutBody'),
     },

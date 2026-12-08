@@ -9,7 +9,7 @@
 
 /** Start a charge against a scanned code. The only call here that can take money. */
 export const charge = (api, {
-  otpData, amountUzs, idempotencyKey, saleId, saleGroupId, provider = 'click',
+  otpData, amountUzs, idempotencyKey, saleId, saleGroupId, provider = 'click', cashlessUzs = 0,
 }) => {
   const body = {
     amount_uzs: String(amountUzs),
@@ -24,6 +24,10 @@ export const charge = (api, {
   // A terminal charge has no code: the customer taps a card. Omitted rather than sent empty, so the
   // request says plainly that nothing was scanned.
   if (otpData) body.otp_data = otpData;
+  // On a fiscal terminal the receipt says how the whole sale was paid: what else is arriving
+  // without cash (Click, Payme, Uzcard, bank transfer) is recorded as cashless, and the server counts
+  // the rest as cash. Sent only when there is some.
+  if (Number(cashlessUzs) > 0) body.cashless_uzs = String(Math.round(Number(cashlessUzs)));
   // Attached before the provider is called, so a charge whose reply is lost is still findable from
   // the sale it was taken for.
   if (saleGroupId) body.sale_group = saleGroupId;

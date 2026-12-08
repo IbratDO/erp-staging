@@ -67,6 +67,18 @@ describe('the charge body', () => {
     expect(client.calls[0].body.sale_group).toBeUndefined();
   });
 
+  it('reports the other cashless boxes for a fiscal receipt, in whole som', () => {
+    const client = api();
+    charge(client, { ...baseArgs, provider: 'humo', otpData: '', cashlessUzs: 150000.4 });
+    expect(client.calls[0].body.cashless_uzs).toBe('150000');
+  });
+
+  it('sends no cashless figure when there is none', () => {
+    const client = api();
+    charge(client, { ...baseArgs, provider: 'humo', otpData: '' });
+    expect('cashless_uzs' in client.calls[0].body).toBe(false);
+  });
+
   it('attaches the basket instead when there is one', () => {
     // A basket is several sale rows sharing a group; the charge belongs to the group, not to
     // whichever line happened to be first.

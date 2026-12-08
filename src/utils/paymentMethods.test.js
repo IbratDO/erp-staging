@@ -6,6 +6,7 @@
  * else here is arithmetic by comparison.
  */
 import {
+  cashlessBesides,
   cashShare,
   formatGrouped,
   GROUP_SEPARATOR,
@@ -271,5 +272,20 @@ describe('each box is settled by its own provider', () => {
       uzsPosted: 1000, amounts: { click: 300, humo: 700 },
       takenByMethod: { click: 300, humo: 700 },
     }).ready).toBe(true);
+  });
+});
+
+describe('cashlessBesides', () => {
+  it('adds every non-cash box except the one being charged', () => {
+    expect(cashlessBesides({ click: '100', payme: '50', humo: '300', uzcard: '25' }, 'humo')).toBe(175);
+  });
+
+  it('never counts cash or dollars', () => {
+    expect(cashlessBesides({ cash: '999', cash_usd: '5', click: '10' }, 'humo')).toBe(10);
+  });
+
+  it('reads blanks and nonsense as nothing', () => {
+    expect(cashlessBesides({ click: '', payme: 'abc' }, 'humo')).toBe(0);
+    expect(cashlessBesides(undefined, 'humo')).toBe(0);
   });
 });

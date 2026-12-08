@@ -2527,6 +2527,7 @@ const Sales = () => {
     sale: cfoSaleRow,
     uzsForSplit: Math.max(0, cfoUzsPosted - cfoTransferSom),
     usdPosted: parseFloat(completeFromOrderData.now_usd) || 0,
+    transferUzs: cfoTransferSom,
     t,
     showNotification,
   });
@@ -2537,14 +2538,16 @@ const Sales = () => {
   const cfoGroupSoum = useMemo(() => {
     let uzs = 0;
     let usd = 0;
+    let transfer = 0;
     for (const line of completeFromOrderGroupData.lines) {
       const sc = (line.sale_currency || 'USD').toUpperCase();
       const posted = parseFloat(line.uzs) || 0;
       const som = transferInSaleCurrency(line, sc, cfoGroupExchangeRate?.rate ?? null).som;
       uzs += Math.max(0, posted - som);
       usd += parseFloat(line.usd) || 0;
+      transfer += som || 0;
     }
-    return { uzs, usd };
+    return { uzs, usd, transfer };
   }, [completeFromOrderGroupData.lines, cfoGroupExchangeRate]);
 
   const cfoGroupFirstLine = completeFromOrderGroupData.lines[0] || null;
@@ -2556,6 +2559,7 @@ const Sales = () => {
     saleGroupId: cfoGroupSaleRow?.sale_group ?? null,
     uzsForSplit: cfoGroupSoum.uzs,
     usdPosted: cfoGroupSoum.usd,
+    transferUzs: cfoGroupSoum.transfer,
     t,
     showNotification,
   });

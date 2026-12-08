@@ -43,6 +43,8 @@ const LABELS = {
   cancel: 'Cancel payment',
   cancelHint: 'Cancelling',
   paidCard: 'Paid',
+  fiscalReceipt: 'Fiscal receipt',
+  fiscalReceiptLink: 'view on soliq.uz',
   timedOutTitle: 'No answer',
   timedOutBody: 'Check the terminal.',
 };
@@ -131,6 +133,24 @@ describe('the answer', () => {
     const box = document.querySelector('[data-testid="terminal-paid"]');
     expect(box.textContent).toContain('9860 •••• 4233');
     expect(box.textContent).toContain('RRN 623611212393');
+  });
+
+  it('a fiscal payment shows the receipt number and the tax office link', () => {
+    mount({
+      lastPayment: payment({
+        status: 'paid', consumable: true, fiscal_receipt_number: '111',
+        fiscal_receipt_url: 'https://ofd.soliq.uz/check?t=LG1&r=111',
+      }),
+    });
+    const line = document.querySelector('[data-testid="terminal-fiscal-receipt"]');
+    expect(line.textContent).toContain('Fiscal receipt №111');
+    expect(line.querySelector('a').getAttribute('href')).toBe('https://ofd.soliq.uz/check?t=LG1&r=111');
+    expect(line.querySelector('a').getAttribute('rel')).toContain('noopener');
+  });
+
+  it('a bare card payment shows no receipt line', () => {
+    mount({ lastPayment: payment({ status: 'paid', consumable: true }) });
+    expect(document.querySelector('[data-testid="terminal-fiscal-receipt"]')).toBeNull();
   });
 
   it('a decline shows the terminal\'s words and offers a retry with a fresh key', () => {

@@ -12,7 +12,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import PaymentProviderForm from './PaymentProviderForm';
+import PaymentProviderForm, { HUMO_FIELDS } from './PaymentProviderForm';
 
 beforeAll(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; });
 afterAll(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = false; });
@@ -315,5 +315,85 @@ describe('the check describes what is saved, not what is typed', () => {
     expect(text()).toContain(LABELS.checkOk);
     await type(field('service-id'), '777');
     expect(text()).not.toContain(LABELS.checkOk);
+  });
+});
+
+describe('the Humo card on a fiscal terminal', () => {
+  const HUMO_LABELS = {
+    ...LABELS,
+    terminalSerial: 'Serial',
+    fiscalMode: 'Fiscal module',
+    mxikCode: 'MXIK',
+    packageCode: 'Package code',
+    packageName: 'Package name',
+    vatPercent: 'VAT',
+    ownerType: 'Kind',
+    ownerResell: 'Resold',
+    ownerMade: 'Made',
+    ownerService: 'Service',
+  };
+  const HUMO = {
+    provider: 'humo', enabled: true, terminal_serial_number: 'P3B825AVJ3844', secret_set: true,
+    terminal_fiscal: true, fiscal_mxik_code: '06402001001000000', fiscal_package_code: '1502838',
+    fiscal_package_name: 'dona', fiscal_vat_percent: 0, fiscal_owner_type: 0, version: 2,
+  };
+  const humoField = (id) => document.getElementById(`humo-${id}`);
+
+  const mountHumo = (initial, props = {}) => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    mounted.push({ root, container });
+    act(() => {
+      root.render(
+        <PaymentProviderForm
+          provider="humo" fields={HUMO_FIELDS} labels={HUMO_LABELS} initial={initial} {...props}
+        />,
+      );
+    });
+  };
+
+  it('shows a VAT rate of 0 as 0, not as an empty box', () => {
+    mountHumo(HUMO);
+    expect(humoField('vat').value).toBe('0');
+    expect(humoField('owner-type').value).toBe('0');
+  });
+
+  it('counts nothing as unsaved when it matches what was saved', () => {
+    mountHumo(HUMO);
+    expect(byText(LABELS.check).disabled).toBe(false);
+  });
+
+  it('hides the codes when the terminal is not fiscal', () => {
+    mountHumo({ ...HUMO, terminal_fiscal: false });
+    expect(humoField('fiscal').checked).toBe(false);
+    expect(humoField('mxik')).toBeNull();
+  });
+
+  it('shows them once the switch is ticked', async () => {
+    mountHumo({ ...HUMO, terminal_fiscal: false });
+    await act(async () => { humoField('fiscal').click(); });
+    expect(humoField('mxik')).not.toBeNull();
+  });
+
+  it('sends the switch as a boolean and the codes as typed', async () => {
+    const onSave = jest.fn();
+    mountHumo(HUMO, { onSave });
+    await type(humoField('mxik'), ' 06402001001000001 ');
+    await submit();
+    const body = onSave.mock.calls[0][0];
+    expect(body.terminal_fiscal).toBe(true);
+    expect(body.fiscal_mxik_code).toBe('06402001001000001');
+    expect(body.fiscal_vat_percent).toBe('0');
+    expect(body.fiscal_owner_type).toBe('0');
+  });
+
+  it('does not send the codes when the terminal is not fiscal', async () => {
+    const onSave = jest.fn();
+    mountHumo({ ...HUMO, terminal_fiscal: false }, { onSave });
+    await submit();
+    const body = onSave.mock.calls[0][0];
+    expect(body.terminal_fiscal).toBe(false);
+    expect('fiscal_mxik_code' in body).toBe(false);
   });
 });

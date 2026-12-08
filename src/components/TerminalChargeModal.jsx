@@ -182,6 +182,21 @@ const TerminalChargeModal = ({
                 {lastPayment.rrn ? `RRN ${lastPayment.rrn}` : ''}
               </p>
             ) : null}
+            {/* A fiscal terminal printed the tax receipt with the payment; its number and the tax
+                office's link are what a customer asks for. */}
+            {lastPayment.fiscal_receipt_number ? (
+              <p className="form-hint" style={{ marginBottom: 0 }} data-testid="terminal-fiscal-receipt">
+                {labels.fiscalReceipt} №{lastPayment.fiscal_receipt_number}
+                {lastPayment.fiscal_receipt_url ? (
+                  <>
+                    {' · '}
+                    <a href={lastPayment.fiscal_receipt_url} target="_blank" rel="noopener noreferrer">
+                      {labels.fiscalReceiptLink}
+                    </a>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
           </div>
         ) : null}
 

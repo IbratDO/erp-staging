@@ -624,7 +624,9 @@
     "failTerminalCancelled": "To'lov terminal boshlashidan oldin bekor qilindi. Pul olinmadi.",
     "failTerminalNotCollected": "Terminal to'lovni hali qabul qilmadi. U yoqilgan va integratsiya rejimida ekanini tekshiring.",
     "failTerminalRejected": "Terminal serveri so'rovni rad etdi. Pul olinmadi. Humo sozlamalarini tekshiring.",
-    "failTerminalUnclear": "Terminal aniq javob bermadi. Kartadan pul yechilgan bo'lishi mumkin."
+    "failTerminalUnclear": "Terminal aniq javob bermadi. Kartadan pul yechilgan bo'lishi mumkin.",
+    "fiscalReceipt": "Fiskal chek",
+    "fiscalReceiptLink": "soliq.uz da ko‘rish"
   },
   "gatewayPage": {
     "askAboutId": "{{provider}}'dan so'rash",

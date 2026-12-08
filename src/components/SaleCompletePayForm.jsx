@@ -235,6 +235,7 @@ export default function SaleCompletePayForm({ sale, onClose, onSuccess, showNoti
     uzsForSplit,
     usdPosted,
     dueUzs: clickDueUzs,
+    transferUzs: transferPart.som,
     t,
     showNotification,
   });

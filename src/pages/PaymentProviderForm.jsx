@@ -53,7 +53,49 @@ export const HUMO_FIELDS = [
     key: 'terminal_serial_number', id: 'terminal-serial',
     labelKey: 'terminalSerial', hintKey: 'terminalSerialHint',
   },
+  // A terminal with a fiscal module refuses a bare card payment (403 "kassada fiskal modul
+  // o'rnatilgan", staging 2026-12-08) and takes the card only inside a fiscal receipt. The receipt
+  // needs codes on every line; the owner's decision is one set for the whole shop, typed here.
+  {
+    key: 'terminal_fiscal', id: 'fiscal', kind: 'checkbox',
+    labelKey: 'fiscalMode', hintKey: 'fiscalModeHint',
+  },
+  {
+    key: 'fiscal_mxik_code', id: 'mxik', labelKey: 'mxikCode', hintKey: 'mxikHint',
+    showWhen: 'terminal_fiscal', inputMode: 'numeric', maxLength: 17,
+  },
+  {
+    key: 'fiscal_package_code', id: 'package-code', labelKey: 'packageCode',
+    hintKey: 'packageCodeHint', showWhen: 'terminal_fiscal', inputMode: 'numeric', maxLength: 20,
+  },
+  {
+    key: 'fiscal_package_name', id: 'package-name', labelKey: 'packageName',
+    hintKey: 'packageNameHint', showWhen: 'terminal_fiscal', maxLength: 30,
+  },
+  {
+    key: 'fiscal_vat_percent', id: 'vat', labelKey: 'vatPercent', hintKey: 'vatHint',
+    showWhen: 'terminal_fiscal', inputMode: 'numeric', maxLength: 3,
+  },
+  {
+    key: 'fiscal_owner_type', id: 'owner-type', kind: 'select', labelKey: 'ownerType',
+    showWhen: 'terminal_fiscal',
+    options: [
+      { value: '0', labelKey: 'ownerResell' },
+      { value: '1', labelKey: 'ownerMade' },
+      { value: '2', labelKey: 'ownerService' },
+    ],
+  },
 ];
+
+/**
+ * A field's value as the form holds it: a boolean for a checkbox, a string for everything else.
+ *
+ * `String(x ?? '')` rather than `x || ''`: a VAT rate of 0 and an owner type of 0 are real values,
+ * and `|| ''` turned them into an empty box that Save then sent as nothing.
+ */
+const fromSaved = (field, initial) => (
+  field.kind === 'checkbox' ? !!initial?.[field.key] : String(initial?.[field.key] ?? '')
+);
 
 const PaymentProviderForm = ({
   provider = 'click',
@@ -76,8 +118,15 @@ const PaymentProviderForm = ({
   const [secret, setSecret] = useState('');
   const [enabled, setEnabled] = useState(false);
 
-  const valueOf = (field) => values[field.key] ?? '';
-  const savedValue = (field) => initial?.[field.key] || '';
+  const valueOf = (field) => values[field.key] ?? (field.kind === 'checkbox' ? false : '');
+  const savedValue = (field) => fromSaved(field, initial);
+  const differs = (field) => (
+    field.kind === 'checkbox'
+      ? valueOf(field) !== savedValue(field)
+      : String(valueOf(field)).trim() !== savedValue(field)
+  );
+  // A field that only matters in one mode is hidden outside it, and not sent either.
+  const shown = (field) => !field.showWhen || !!values[field.showWhen];
   const setValue = (field, next) => setValues((prev) => ({ ...prev, [field.key]: next }));
 
   const secretStored = !!initial?.secret_set;
@@ -86,7 +135,7 @@ const PaymentProviderForm = ({
   // only, so a re-render cannot throw away something typed but not yet saved.
   useEffect(() => {
     const next = {};
-    fields.forEach((field) => { next[field.key] = initial?.[field.key] || ''; });
+    fields.forEach((field) => { next[field.key] = fromSaved(field, initial); });
     setValues(next);
     setEnabled(!!initial?.enabled);
     // Deliberately not reset from `initial`: there is nothing to reset it *to*, and wiping what the
@@ -101,7 +150,7 @@ const PaymentProviderForm = ({
   // were filled, the button was pressed before Save, and it answered "Service ID is empty".
   // Knowing whether anything is unsaved is the only way the button can avoid lying.
   const dirty = (
-    fields.some((field) => valueOf(field).trim() !== savedValue(field))
+    fields.some(differs)
     || enabled !== !!initial?.enabled
     || !!secret.trim()
   );
@@ -114,7 +163,9 @@ const PaymentProviderForm = ({
     e.preventDefault();
     if (saving) return undefined;
     const body = { enabled };
-    fields.forEach((field) => { body[field.key] = valueOf(field).trim(); });
+    fields.filter(shown).forEach((field) => {
+      body[field.key] = field.kind === 'checkbox' ? !!valueOf(field) : String(valueOf(field)).trim();
+    });
     // Sent only when something was typed. An empty string would be a request to change the secret
     // to nothing, which is what the Clear button is for.
     if (secret.trim()) body.secret_key = secret.trim();
@@ -133,21 +184,54 @@ const PaymentProviderForm = ({
       <h2 style={{ fontSize: '1.05rem', margin: '0 0 0.25rem' }}>{labels.title}</h2>
       <p className="form-hint" style={{ marginTop: 0, marginBottom: '1rem' }}>{labels.intro}</p>
 
-      {fields.map((field) => (
-        <div className="form-group" key={field.key}>
-          <label htmlFor={`${provider}-${field.id}`}>{labels[field.labelKey]}</label>
-          <input
-            id={`${provider}-${field.id}`}
-            type="text"
-            value={valueOf(field)}
-            onChange={(e) => setValue(field, e.target.value)}
-            autoComplete="off"
-          />
-          {field.hintKey ? (
-            <small className="form-hint">{labels[field.hintKey]}</small>
-          ) : null}
-        </div>
-      ))}
+      {fields.filter(shown).map((field) => {
+        const id = `${provider}-${field.id}`;
+        const hint = field.hintKey ? (
+          <small className="form-hint">{labels[field.hintKey]}</small>
+        ) : null;
+        if (field.kind === 'checkbox') {
+          return (
+            <div className="form-group" key={field.key}>
+              <label
+                htmlFor={id}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
+              >
+                <input
+                  id={id}
+                  type="checkbox"
+                  checked={!!valueOf(field)}
+                  onChange={(e) => setValue(field, e.target.checked)}
+                />
+                <span>{labels[field.labelKey]}</span>
+              </label>
+              {hint}
+            </div>
+          );
+        }
+        return (
+          <div className="form-group" key={field.key}>
+            <label htmlFor={id}>{labels[field.labelKey]}</label>
+            {field.kind === 'select' ? (
+              <select id={id} value={valueOf(field)} onChange={(e) => setValue(field, e.target.value)}>
+                {field.options.map((o) => (
+                  <option key={o.value} value={o.value}>{labels[o.labelKey]}</option>
+                ))}
+              </select>
+            ) : (
+              <input
+                id={id}
+                type="text"
+                value={valueOf(field)}
+                onChange={(e) => setValue(field, e.target.value)}
+                autoComplete="off"
+                inputMode={field.inputMode}
+                maxLength={field.maxLength}
+              />
+            )}
+            {hint}
+          </div>
+        );
+      })}
 
       <div className="form-group">
         <label htmlFor={`${provider}-secret`}>{labels.secretKey}</label>
