@@ -451,6 +451,8 @@ export default function Pos() {
           transfer: tr('receipt.methodTransfer'),
           click: tr('receipt.methodClick'),
           payme: tr('receipt.methodPayme'),
+          humo: tr('receipt.methodHumo'),
+          uzcard: tr('receipt.methodUzcard'),
           card: tr('receipt.methodCard'),
         },
       });

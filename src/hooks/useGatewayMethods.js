@@ -186,10 +186,12 @@ export default function useGatewayMethods({
         ),
         card,
         rrn: data.rrn || '',
+        // The provider that took it: this said "Click" for Payme and Humo too.
+        provider: t(`gateway.method_${data.provider || scanProvider}`),
       }),
       'success',
     );
-  }, [showNotification, t]);
+  }, [showNotification, t, scanProvider]);
 
   /**
    * Ask about a terminal payment until it is no longer in flight.

@@ -107,7 +107,9 @@ export default function PaymentMethodRow({ gw, usdPosted = 0, t }) {
                 <span className="pay-method__done">
                   {isCash || isUsd
                     ? t('gateway.cashCollected')
-                    : t('gateway.clickCollected', {
+                    : t('gateway.providerCollected', {
+                      // Each box names its own provider: a Humo payment once read "Click".
+                      provider: t(`gateway.method_${method}`),
                       amount: takenFor(method).toLocaleString(
                         undefined, { maximumFractionDigits: 0 },
                       ),

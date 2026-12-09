@@ -2634,6 +2634,8 @@ const Sales = () => {
           transfer: t('receipt.methodTransfer', { ns: 'sales' }),
           click: t('receipt.methodClick', { ns: 'sales' }),
           payme: t('receipt.methodPayme', { ns: 'sales' }),
+          humo: t('receipt.methodHumo', { ns: 'sales' }),
+          uzcard: t('receipt.methodUzcard', { ns: 'sales' }),
           card: t('receipt.methodCard', { ns: 'sales' }),
         },
       });
