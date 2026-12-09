@@ -275,9 +275,9 @@ export function FinanceCharts({
 
             The toggle reads its state from the **answer**, not from the local state, so the
             chart cannot label a daily series as monthly while a request is in flight — the same
-            arrangement the inventory-value chart below uses, and the reason the picker lives in
-            `controls` rather than beside the hint. */}
-        <p className="dash-section-hint">{t('mgmt.salesIncomeHint')}</p>
+            arrangement the inventory-value chart below uses.
+
+            No description under the title: the owner removed it on 2026-12-09. */}
         <ResponsiveContainer width="100%" height={chartHeight(narrow, 260)}>
           <BarChart data={data?.sales_income_series?.points || []}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />

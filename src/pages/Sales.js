@@ -69,7 +69,7 @@ import {
   computeAdvanceRemainingDue,
   computePaymentDifferenceMeta,
   saleHasOrderAdvance,
-  getAdvanceCurrency,
+  formatSaleAdvance,
   computeReservedPaymentMeta,
   buildSplitCurrencyConfirmMessage,
   buildAdditionalProfitConfirmMessage,
@@ -1725,10 +1725,7 @@ const Sales = () => {
         selling_price: s.selling_price != null && s.selling_price !== '' ? String(s.selling_price) : '',
         uzs: sc === 'UZS' && remaining != null ? String(Math.round(remaining)) : '',
         usd: sc === 'USD' && remaining != null ? remaining.toFixed(2) : '',
-        advanceDisplay:
-          s.advance_payment_received != null && parseFloat(s.advance_payment_received) > 0
-            ? formatDisplayAmount(s.advance_payment_received, getAdvanceCurrency(s))
-            : null,
+        advanceDisplay: formatSaleAdvance(s) || null,
         packageLines: EMPTY_PKG_LINES(),
         // Each line settles on its own, so a shortfall is classified per line too.
         balance_shortfall_type: '',
@@ -3105,9 +3102,7 @@ const Sales = () => {
                   type="text"
                   value={(() => {
                     const saleRow = sales.find((s) => s.id === completeFromOrderData.saleId);
-                    const adv = saleRow?.advance_payment_received;
-                    if (adv == null || adv === '') return '';
-                    return formatDisplayAmount(adv, getAdvanceCurrency(saleRow));
+                    return formatSaleAdvance(saleRow);
                   })()}
                   readOnly
                   style={{ backgroundColor: '#f5f5f5', cursor: 'not-allowed' }}
@@ -3139,17 +3134,13 @@ const Sales = () => {
                         type="checkbox"
                         checked={completeFromOrderData.deposit_received}
                         onChange={(e) => {
-                          const depositReceived = e.target.checked;
-                          const sale = sales.find(s => s.id === completeFromOrderData.saleId);
-                          const sellingPrice = parseFloat(completeFromOrderData.selling_price) || 0;
-                          const advancePayment = sale?.advance_payment_received || 0;
-                          const depositAmount = depositReceived ? parseFloat(completeFromOrderData.deposit_amount || 0) : 0;
-                          const totalAmount = sellingPrice * (sale?.quantity || 1);
-                          const nowPaid = totalAmount - advancePayment - depositAmount;
+                          // A "now paid" figure used to be worked out here, subtracting the
+                          // advance without converting its currency. Nothing read it -- it was
+                          // never shown or sent -- so it was removed on 2026-12-09 rather than
+                          // fixed. The remaining due comes from `computeAdvanceRemainingDue`.
                           setCompleteFromOrderData({
                             ...completeFromOrderData,
-                            deposit_received: depositReceived,
-                            now_paid_amount: nowPaid > 0 ? nowPaid.toFixed(2) : '0',
+                            deposit_received: e.target.checked,
                           });
                         }}
                       />
@@ -3165,16 +3156,9 @@ const Sales = () => {
                           wholeOnly={completeFromOrderData.deposit_currency === 'UZS'}
                           value={completeFromOrderData.deposit_amount ?? ''}
                           onChange={(e) => {
-                            const depositAmount = parseFloat(e.target.value) || 0;
-                            const sale = sales.find(s => s.id === completeFromOrderData.saleId);
-                            const sellingPrice = parseFloat(completeFromOrderData.selling_price) || 0;
-                            const advancePayment = sale?.advance_payment_received || 0;
-                            const totalAmount = sellingPrice * (sale?.quantity || 1);
-                            const nowPaid = totalAmount - advancePayment - depositAmount;
                             setCompleteFromOrderData({
                               ...completeFromOrderData,
                               deposit_amount: e.target.value,
-                              now_paid_amount: nowPaid > 0 ? nowPaid.toFixed(2) : '0',
                             });
                           }}
                           required

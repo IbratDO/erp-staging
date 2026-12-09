@@ -611,15 +611,12 @@ export default function SaleCompletePayForm({ sale, onClose, onSuccess, showNoti
       </div>
       <BusyForm onSubmit={handleSubmit}>
         <div className="form-grid">
-          {paymentFormData.prepayment_amount && parseFloat(paymentFormData.prepayment_amount) > 0 && (
+          {paymentFormData.prepayment_display && (
             <div className="form-group" style={{ gridColumn: '1 / -1' }}>
               <label>{t('completePay.prepayment')}</label>
               <input
                 type="text"
-                value={formatDisplayAmount(
-                  paymentFormData.prepayment_amount,
-                  paymentFormData.prepayment_currency || sc,
-                )}
+                value={paymentFormData.prepayment_display}
                 readOnly
                 style={{ backgroundColor: '#f5f5f5', cursor: 'not-allowed' }}
               />

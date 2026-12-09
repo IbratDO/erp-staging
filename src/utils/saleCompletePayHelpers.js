@@ -11,6 +11,16 @@ function cp(key, opts) {
 /** Match backend _validate_and_set_sale_completion_shortfall tolerance (USD sale currency). */
 export const PAYMENT_SHORTFALL_TOLERANCE = 0.005;
 
+/**
+ * An advance taken in dollars and som at once. Mirrors the server's `finance_utils.ADVANCE_MIXED`.
+ *
+ * The sale then carries **two** columns: the dollars in `advance_payment_received` and the som in
+ * `advance_payment_received_uzs`. A dollar cash advance beside a som bank transfer is the common
+ * case. Reading only the first column dropped the som, so the till asked for the transfer again
+ * (order #548 / sale #715, 2026-12-09).
+ */
+export const ADVANCE_MIXED = 'MIXED';
+
 export function saleHasOrderAdvance(sale) {
   if (!sale) return false;
   // A synthetic group sale carries only the *first* line's fields, so asking it directly would
@@ -18,8 +28,8 @@ export function saleHasOrderAdvance(sale) {
   if (sale.isSaleGroup && Array.isArray(sale.groupSales)) {
     return sale.groupSales.some((line) => saleHasOrderAdvance(line));
   }
-  const advance = parseFloat(sale.advance_payment_received) || 0;
-  return advance > 0 && (sale.sale_type === 'from_order' || sale.order != null);
+  const { usd, uzs } = saleAdvanceLegs(sale);
+  return (usd > 0 || uzs > 0) && (sale.sale_type === 'from_order' || sale.order != null);
 }
 
 /** Currency in which the customer advance was booked (from linked order when available). */
@@ -28,6 +38,9 @@ export function getAdvanceCurrency(sale) {
     sale?.advance_payment_currency ||
     sale?.order_detail?.advance_payment_currency ||
     (typeof sale?.order === 'object' ? sale?.order?.advance_payment_currency : null);
+  // Before the guesses below: a mixed advance's dollar column is small by nature, and the
+  // "small means dollars" guess would otherwise relabel it and drop the som.
+  if (String(fromApiOrOrder || '').toUpperCase() === ADVANCE_MIXED) return ADVANCE_MIXED;
   const advance = parseFloat(sale?.advance_payment_received) || 0;
   const sc = String(sale?.sale_currency || 'USD').toUpperCase();
 
@@ -45,15 +58,54 @@ export function getAdvanceCurrency(sale) {
  */
 export function advanceAmountInSaleCurrency(sale, cbuRate) {
   if (!sale) return 0;
-  const advance = parseFloat(sale.advance_payment_received) || 0;
-  if (advance <= 0) return 0;
   const sc = (sale.sale_currency || 'USD').toUpperCase();
   const ac = getAdvanceCurrency(sale);
+  if (ac === ADVANCE_MIXED) {
+    // Each leg converted on its own and summed, as the server's `_order_advance_on_sale` does.
+    const { usd, uzs } = saleAdvanceLegs(sale);
+    if (usd <= 0 && uzs <= 0) return 0;
+    const crosses = sc === 'USD' ? uzs > 0 : usd > 0;
+    if (crosses && !cbuRate) return null;
+    return sc === 'USD' ? usd + uzsToUsd(uzs, cbuRate) : uzs + usdToUzs(usd, cbuRate);
+  }
+  const advance = parseFloat(sale.advance_payment_received) || 0;
+  if (advance <= 0) return 0;
   if (ac === sc) return advance;
   if (!cbuRate) return null;
   if (ac === 'UZS' && sc === 'USD') return uzsToUsd(advance, cbuRate);
   if (ac === 'USD' && sc === 'UZS') return usdToUzs(advance, cbuRate);
   return advance;
+}
+
+/**
+ * The advance this sale absorbed, as its dollar and som parts. Mirrors the server's
+ * `sale_advance_legs`: a mixed advance uses both columns, any other uses the one.
+ */
+export function saleAdvanceLegs(sale) {
+  if (!sale) return { usd: 0, uzs: 0 };
+  const amt = parseFloat(sale.advance_payment_received) || 0;
+  const ccy = getAdvanceCurrency(sale);
+  if (ccy === ADVANCE_MIXED) {
+    return {
+      usd: Math.max(0, amt),
+      uzs: Math.max(0, parseFloat(sale.advance_payment_received_uzs) || 0),
+    };
+  }
+  if (amt <= 0) return { usd: 0, uzs: 0 };
+  if (ccy === 'UZS') return { usd: 0, uzs: amt };
+  return { usd: amt, uzs: 0 };
+}
+
+/** The advance as the cashier reads it: "$10.25 + 150 000 UZS" for a mixed one. Empty if none. */
+export function formatSaleAdvance(sale) {
+  const { usd, uzs } = saleAdvanceLegs(sale);
+  if (usd <= 0 && uzs <= 0) return '';
+  if (getAdvanceCurrency(sale) === ADVANCE_MIXED) {
+    return [usd > 0 ? formatDisplayAmount(usd, 'USD') : null, uzs > 0 ? formatDisplayAmount(uzs, 'UZS') : null]
+      .filter(Boolean)
+      .join(' + ');
+  }
+  return formatDisplayAmount(sale.advance_payment_received, getAdvanceCurrency(sale));
 }
 
 /** Per-unit price customer pays: selling_price minus discount amount. */
@@ -566,6 +618,7 @@ export const emptyPaymentFormState = () => ({
   uzs: '',
   usd: '',
   prepayment_amount: '',
+  prepayment_display: '',
   total_sale_amount: '',
   dispatch_payment_needed: false,
   dispatch_payment_amount: '',
@@ -625,7 +678,10 @@ export function buildPaymentFormDataFromSale(sale, cbuRate) {
 
   const quantity = parseFloat(sale.quantity || 0) || 0;
   const totalAmount = saleAmountDue(sale) || 0;
-  const advancePaymentRaw = parseFloat(sale.advance_payment_received || 0);
+  // Both parts of a mixed advance count: its dollar column alone can be 0 while som was applied.
+  const advanceLegs = saleAdvanceLegs(sale);
+  const hasAdvanceOnRecord = advanceLegs.usd > 0 || advanceLegs.uzs > 0;
+  const advancePaymentRaw = parseFloat(sale.advance_payment_received || 0) || 0;
   const advanceInSc = advanceAmountInSaleCurrency(sale, cbuRate);
   const nowBeingPaid =
     advanceInSc == null ? null : Math.max(0, totalAmount - advanceInSc);
@@ -645,7 +701,7 @@ export function buildPaymentFormDataFromSale(sale, cbuRate) {
         : ''
     : '';
 
-  const isFromOrder = !!(sale.order || advancePaymentRaw > 0 || sale.sale_type === 'from_order');
+  const isFromOrder = !!(sale.order || hasAdvanceOnRecord || sale.sale_type === 'from_order');
   const sc = (sale.sale_currency || 'USD').toUpperCase();
   const listUnit = parseFloat(sale.selling_price) || 0;
   const discountAmountPerUnit = saleDiscountAmountPerUnit(sale);
@@ -677,9 +733,10 @@ export function buildPaymentFormDataFromSale(sale, cbuRate) {
     uzs,
     usd,
     prepayment_amount:
-      isFromOrder && advancePaymentRaw > 0 ? String(advancePaymentRaw) : '',
-    prepayment_currency: isFromOrder && advancePaymentRaw > 0 ? getAdvanceCurrency(sale) : '',
-    total_sale_amount: isFromOrder && advancePaymentRaw > 0 ? totalAmount.toFixed(2) : '',
+      isFromOrder && hasAdvanceOnRecord ? String(advancePaymentRaw) : '',
+    prepayment_currency: isFromOrder && hasAdvanceOnRecord ? getAdvanceCurrency(sale) : '',
+    prepayment_display: isFromOrder && hasAdvanceOnRecord ? formatSaleAdvance(sale) : '',
+    total_sale_amount: isFromOrder && hasAdvanceOnRecord ? totalAmount.toFixed(2) : '',
     list_unit_price: listUnit,
     discount_amount_per_unit: discountAmountPerUnit,
     final_unit_price: finalUnit,

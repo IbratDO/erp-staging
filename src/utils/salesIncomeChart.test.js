@@ -54,7 +54,7 @@ describe('the chart draws what the server sends', () => {
 describe('the picker', () => {
   const block = SECTION.slice(
     SECTION.indexOf("title={t('mgmt.salesIncome')}"),
-    SECTION.indexOf("<p className=\"dash-section-hint\">{t('mgmt.salesIncomeHint')}"),
+    SECTION.indexOf('<ResponsiveContainer', SECTION.indexOf("title={t('mgmt.salesIncome')}")),
   );
 
   test('it offers exactly daily, weekly and monthly', () => {
@@ -109,12 +109,16 @@ describe('the toggle actually refetches', () => {
 });
 
 describe('the words', () => {
-  test.each(LANGS)('%s has the chart title and its hint', (lang) => {
+  test.each(LANGS)('%s has the chart title and no description', (lang) => {
+    // The owner removed the description under the title on 2026-12-09.
     const mgmt = locale(lang).mgmt;
     expect(typeof mgmt.salesIncome).toBe('string');
     expect(mgmt.salesIncome.length).toBeGreaterThan(0);
-    expect(typeof mgmt.salesIncomeHint).toBe('string');
-    expect(mgmt.salesIncomeHint.length).toBeGreaterThan(20);
+    expect(mgmt.salesIncomeHint).toBeUndefined();
+  });
+
+  test('the chart renders no description', () => {
+    expect(SECTION).not.toContain('salesIncomeHint');
   });
 
   test.each(LANGS)('%s has the three period words the picker needs', (lang) => {
@@ -135,16 +139,5 @@ describe('the words', () => {
     for (const key of ['cashFlowMonthly', 'cashFlowHint', 'cashIn', 'cashOut', 'cashNet']) {
       expect(mgmt[key]).toBeUndefined();
     }
-  });
-
-  test.each(LANGS)('%s hint says where the figure comes from', (lang) => {
-    /**
-     * Not a style check. The chart's number is **cash arriving**, not what was sold, so a nasiya
-     * or bank-transfer sale appears when the money comes rather than on the day it was rung up.
-     * Somebody comparing it against a sales report will otherwise read the gap as a bug.
-     */
-    const hint = locale(lang).mgmt.salesIncomeHint.toLowerCase();
-    const mentionsAdvance = ['oldindan', 'аванс', 'advance'].some((w) => hint.includes(w));
-    expect(mentionsAdvance).toBe(true);
   });
 });

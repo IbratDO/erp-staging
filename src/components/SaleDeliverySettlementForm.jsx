@@ -24,6 +24,7 @@ import {
   saleHasOrderAdvance,
   getAdvanceCurrency,
   advanceAmountInSaleCurrency,
+  formatSaleAdvance,
   splitDeliveryCollectionByDue,
 } from '../utils/saleCompletePayHelpers';
 import {
@@ -114,8 +115,7 @@ function DeliveryPaymentAmountFields({ form, setForm, meta, t, disabled = false,
  * Renders nothing when there is no advance, which is most deliveries.
  */
 function AdvanceOnRecordNote({ line, cbuRate, t }) {
-  const advanceRaw = parseFloat(line?.advance_payment_received) || 0;
-  if (!saleHasOrderAdvance(line) || advanceRaw <= 0) return null;
+  if (!saleHasOrderAdvance(line)) return null;
   const sc = (line.sale_currency || 'USD').toUpperCase();
   const advanceCcy = getAdvanceCurrency(line);
   const advanceInSc = advanceAmountInSaleCurrency(line, cbuRate);
@@ -140,7 +140,7 @@ function AdvanceOnRecordNote({ line, cbuRate, t }) {
       </p>
       <div>
         {t('deliverySettlement.step1AdvanceTaken', {
-          amount: formatDisplayAmount(advanceRaw, advanceCcy),
+          amount: formatSaleAdvance(line),
         })}
         {advanceCcy !== sc && advanceInSc != null
           ? ` · ${formatDisplayAmount(advanceInSc, sc)}`
@@ -1914,16 +1914,13 @@ export default function SaleDeliverySettlementForm({
                       </p>
                     )}
                     <div className="form-grid">
-                      {form.prepayment_amount && parseFloat(form.prepayment_amount) > 0 ? (
+                      {form.prepayment_display ? (
                         <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                           <label>{t('deliverySettlement.prepaymentOnRecord')}</label>
                           <input
                             readOnly
                             style={{ background: '#f5f5f5' }}
-                            value={formatDisplayAmount(
-                              parseFloat(form.prepayment_amount) || 0,
-                              form.prepayment_currency || line.sale_currency,
-                            )}
+                            value={form.prepayment_display}
                           />
                         </div>
                       ) : null}

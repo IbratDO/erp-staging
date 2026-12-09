@@ -107,7 +107,6 @@
     "noSalesInPeriod": "Tanlangan davrda sotuv yo‘q",
     "noSales": "Sotuv yo‘q",
     "salesIncome": "Sotuvdan tushum",
-    "salesIncomeHint": "Sotuvdan kelgan pul, jurnaldan olingan — sotuv summasi, buyurtma oldindan to‘lovi va perechisleniye. Qaytim, bekor qilingan buyurtma oldindan to‘lovi va qaytarilgan tovar puli ayirilgan. So‘m pul harakat bo‘lgan kun kursida hisoblangan.",
     "inventoryValue": "Ombordagi tovar qiymati",
     "inventoryValueHint": "Har bir davr oxirida ombor qancha turgani — balansdagi kabi hisoblangan. Hozirgi davr ko‘rsatilmaydi, chunki u hali tugamagan.",
     "marketingPerSale": "Bir sotuvga marketing xarajati",
