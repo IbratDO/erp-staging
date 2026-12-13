@@ -19,7 +19,12 @@ import { beepError, beepOk, primeScanBeep } from '../utils/scanBeep';
 import { resolveReceiptScan } from '../utils/receiptReturn';
 import apiGetAll from '../utils/fetchAllPages';
 import { getCachedProducts } from '../utils/catalogCache';
-import { cashBalanceTotalByCurrency, formatDisplayAmount, formatInsufficientLedgerMessage } from '../utils/currencyFormat';
+import {
+  cashBalanceTotalByCurrency,
+  formatDisplayAmount,
+  formatInsufficientLedgerMessage,
+  formatPlainAmount,
+} from '../utils/currencyFormat';
 import SortableTh from '../components/SortableTh';
 import CustomerSearchableSelect from '../components/CustomerSearchableSelect';
 import ProductCatalogFilterFields from '../components/ProductCatalogFilterFields';
@@ -52,6 +57,17 @@ import AccountSelect from '../components/AccountSelect';
 import FilterPanel from '../components/FilterPanel';
 import BusyForm, { SubmitButton } from '../components/BusyForm';
 import TableDownloadButton from '../components/TableDownloadButton';
+import HumoRefundChoice from '../components/HumoRefundChoice';
+import TerminalRefundBadge from '../components/TerminalRefundBadge';
+import {
+  askReturnRefund,
+  fetchCardOptions,
+  isRefundPending,
+  isRefundUnknown,
+  pollRefund,
+  resendReturnRefund,
+  startCardRefund,
+} from '../utils/terminalRefund';
 import { appZoneMonthOf, appZoneYearOf } from '../utils/appTimeZone';
 
 
@@ -273,6 +289,16 @@ const Returns = () => {
     usd_account: '',
   });
   const [showRefundForm, setShowRefundForm] = useState(false);
+  // Humo: whether this return can go back to the card it was paid with (asked when the form
+  // opens), which way the cashier chose, and the card refund in progress. See HumoRefundChoice.
+  const [cardOptions, setCardOptions] = useState(null);
+  const [refundMethod, setRefundMethod] = useState('cash');
+  const [cardRefund, setCardRefund] = useState(null);
+  const [cardResending, setCardResending] = useState(false);
+  const [rowRefundBusy, setRowRefundBusy] = useState(null);
+  // Stops the "ask the terminal" loop when the form closes. The refund itself carries on: the
+  // server and the reconciler finish it, and the row shows where it got to.
+  const refundPollStopped = useRef(false);
   /** How the cashier is accounting for a refund settled for other than the amount owed. */
   const [refundDifference, setRefundDifference] = useState({
     pl: false,
@@ -354,9 +380,134 @@ const Returns = () => {
 
   // Used by Cancel and by the dialog's own X and Esc, so all three leave the same clean slate.
   const closeRefundForm = () => {
+    refundPollStopped.current = true;
     setShowRefundForm(false);
     setRefundFormData({ returnId: null, uzs: '', usd: '', uzs_account: '', usd_account: '' });
     setRefundDifference({ pl: false, fx: false, plAmount: '' });
+    setCardOptions(null);
+    setRefundMethod('cash');
+    setCardRefund(null);
+  };
+
+  /**
+   * Card or cash. The card fills the soum leg with the chek's amount and names the card bucket --
+   * the server replaces both anyway, so this is only so the form's own checks (the gap, the
+   * balance) see what will really be sent. Cash puts back what is owed, as the form opened.
+   */
+  const applyRefundMethod = (method, options, returnItem) => {
+    if (method === 'card' && options?.card_available) {
+      setRefundFormData((prev) => ({
+        ...prev,
+        uzs: String(Math.round(Number(options.card_amount_uzs) || 0)),
+        usd: '',
+        uzs_account: options.card_account || 'uzs_card',
+        usd_account: '',
+      }));
+      setRefundMethod('card');
+      return;
+    }
+    const due = computeReturnRefundDueLegs(returnItem);
+    setRefundFormData((prev) => ({
+      ...prev,
+      uzs: due.uzs > 0 ? String(due.uzs) : '',
+      usd: due.usd > 0 ? String(due.usd) : '',
+      uzs_account: '',
+      usd_account: '',
+    }));
+    setRefundMethod('cash');
+  };
+
+  /** The card refund's end: booked and closed, refused with the reason, or left to ask again. */
+  const settleCardRefund = (final) => {
+    if (!final) return;
+    if (final.status === 'done') {
+      if (final.booking_error) {
+        showNotification(`${t('terminalRefund.needsPerson')}: ${final.booking_error}`, 'error');
+      } else {
+        showNotification(t('humoRefund.doneNotice'), 'success');
+      }
+      closeRefundForm();
+      fetchReturns();
+    } else if (final.status === 'failed') {
+      if (final.day_closed) applyRefundMethod('cash', cardOptions, refundReturnItem);
+      showNotification(final.failure_message || t('humoRefund.failed'), 'error');
+    }
+  };
+
+  const followCardRefund = async (returnId, started) => {
+    if (!isRefundPending(started)) {
+      settleCardRefund(started);
+      return;
+    }
+    refundPollStopped.current = false;
+    const final = await pollRefund({
+      ask: async () => (await askReturnRefund(api, returnId, started.order_id)).data,
+      onUpdate: setCardRefund,
+      isCancelled: () => refundPollStopped.current,
+    });
+    if (!refundPollStopped.current) settleCardRefund(final);
+  };
+
+  const resendCardRefund = async () => {
+    if (!cardRefund || !refundFormData.returnId) return;
+    setCardResending(true);
+    try {
+      const { data } = await resendReturnRefund(api, refundFormData.returnId, cardRefund.order_id);
+      setCardRefund(data);
+      await followCardRefund(refundFormData.returnId, data);
+    } catch (error) {
+      showNotification(error.response?.data?.error || t('humoRefund.failed'), 'error');
+    } finally {
+      setCardResending(false);
+    }
+  };
+
+  /**
+   * The cash refund chek, after a cash refund of goods that were on a Humo chek. Followed quietly
+   * for a minute: the cash is already out and booked, so only a chek that did not print is said.
+   */
+  const followCashChek = async (returnId, chek) => {
+    let final = chek;
+    if (isRefundPending(chek)) {
+      final = await pollRefund({
+        ask: async () => (await askReturnRefund(api, returnId, chek.order_id)).data,
+        forMs: 60 * 1000,
+      });
+    }
+    if (final && final.status !== 'done') {
+      showNotification(t('terminalRefund.chekNotPrinted'), 'error');
+    }
+    fetchReturns();
+  };
+
+  const askRowRefund = async (returnItem, refund) => {
+    setRowRefundBusy(returnItem.id);
+    try {
+      await askReturnRefund(api, returnItem.id, refund.order_id);
+    } catch (error) {
+      showNotification(error.response?.data?.error || t('humoRefund.failed'), 'error');
+    } finally {
+      setRowRefundBusy(null);
+      fetchReturns();
+    }
+  };
+
+  const resendRowRefund = async (returnItem, refund) => {
+    setRowRefundBusy(returnItem.id);
+    try {
+      const { data } = await resendReturnRefund(api, returnItem.id, refund.order_id);
+      if (isRefundPending(data)) {
+        await pollRefund({
+          ask: async () => (await askReturnRefund(api, returnItem.id, refund.order_id)).data,
+          forMs: 60 * 1000,
+        });
+      }
+    } catch (error) {
+      showNotification(error.response?.data?.error || t('humoRefund.failed'), 'error');
+    } finally {
+      setRowRefundBusy(null);
+      fetchReturns();
+    }
   };
 
   const fetchReturns = async () => {
@@ -842,11 +993,30 @@ const Returns = () => {
     });
     // Cleared per return, or the next one inherits the last one's ticks.
     setRefundDifference({ pl: false, fx: false, plAmount: '' });
+    setCardOptions(null);
+    setRefundMethod('cash');
+    setCardRefund(null);
+    refundPollStopped.current = false;
     setShowRefundForm(true);
+    // Asked, not assumed: only the server knows whether the sale was paid by Humo and whether the
+    // terminal can take this return back. The card is offered first when it can.
+    fetchCardOptions(api, returnId)
+      .then(({ data }) => {
+        setCardOptions(data);
+        if (data?.open_refund) {
+          setCardRefund(data.open_refund);
+          setRefundMethod('card');
+          followCardRefund(returnId, data.open_refund);
+        } else if (data?.card_available) {
+          applyRefundMethod('card', data, returnItem);
+        }
+      })
+      .catch(() => setCardOptions(null));
   };
 
   const handleRefundSubmit = async (e) => {
     e.preventDefault();
+    if (cardRefund && (isRefundPending(cardRefund) || isRefundUnknown(cardRefund))) return;
     const returnItem = refundReturnItem;
     const uzs = parseFloat(refundFormData.uzs) || 0;
     const usd = parseFloat(refundFormData.usd) || 0;
@@ -991,12 +1161,25 @@ const Returns = () => {
         acceptPartialRefund,
         difference: gapNeedsClassification ? refundDifference : null,
       });
-      await api.post(`/returns/${refundFormData.returnId}/mark_refunded/`, requestData);
+      const returnId = refundFormData.returnId;
+      if (refundMethod === 'card' && cardOptions?.card_available) {
+        // Sent to the terminal; nothing is booked until it answers. The form stays open on the
+        // waiting line, and closes itself once the money is back on the card.
+        const { data: started } = await startCardRefund(api, returnId, requestData);
+        setCardRefund(started);
+        await followCardRefund(returnId, started);
+        return;
+      }
+      const { data: done } = await api.post(`/returns/${returnId}/mark_refunded/`, requestData);
       setShowRefundForm(false);
       setRefundFormData({ returnId: null, uzs: '', usd: '', uzs_account: '', usd_account: '' });
       setRefundDifference({ pl: false, fx: false, plAmount: '' });
+      setCardOptions(null);
+      setRefundMethod('cash');
+      setCardRefund(null);
       showNotification(t('notifications.markedRefunded'), 'success');
       fetchReturns();
+      if (done?.refund_chek) followCashChek(returnId, done.refund_chek);
     } catch (error) {
       console.error('Error marking return as refunded:', error);
       showNotification(
@@ -1720,7 +1903,29 @@ const Returns = () => {
               ) : null}
             </div>
           )}
+          <HumoRefundChoice
+            options={cardOptions}
+            method={refundMethod}
+            onMethod={(m) => applyRefundMethod(m, cardOptions, refundReturnItem)}
+            refund={cardRefund}
+            onResend={resendCardRefund}
+            resending={cardResending}
+            t={t}
+          />
           <BusyForm onSubmit={handleRefundSubmit}>
+            {refundMethod === 'card' && cardOptions?.card_available ? (
+              // The chek's amount, not an input: the terminal prices a fiscal refund itself.
+              <div className="form-grid">
+                <div className="form-group">
+                  <label>{t('refundForm.uzsRefund')}</label>
+                  <div className="humo-refund__fixed">
+                    {t('humoRefund.amount', {
+                      amount: formatPlainAmount(cardOptions.card_amount_uzs, 0),
+                    })}
+                  </div>
+                </div>
+              </div>
+            ) : (
             <div className="form-grid">
               <div className="form-group">
                 <label>{t('refundForm.uzsRefund')}</label>
@@ -1753,6 +1958,7 @@ const Returns = () => {
                 />
               )}
             </div>
+            )}
             {/*
               Shown only when the two sides differ. The cashier says where the difference goes
               instead of confirming a dialog: a confirmation recorded that somebody clicked, this
@@ -1823,8 +2029,15 @@ const Returns = () => {
               </div>
             )}
             <div className="form-actions">
-              <SubmitButton className="btn-primary">
-                {t('table.markRefunded')}
+              <SubmitButton
+                className="btn-primary"
+                disabled={Boolean(
+                  cardRefund && (isRefundPending(cardRefund) || isRefundUnknown(cardRefund)),
+                )}
+              >
+                {refundMethod === 'card' && cardOptions?.card_available
+                  ? t('humoRefund.send')
+                  : t('table.markRefunded')}
               </SubmitButton>
               <button type="button" className="btn-edit" onClick={closeRefundForm}>
                 {t('actions.cancel', { ns: 'common' })}
@@ -2046,6 +2259,14 @@ const Returns = () => {
                     <span className={`status-badge ${returnItem.refund_status === 'refunded' ? 'completed' : 'pending'}`}>
                       {t(`refundStatus.${returnItem.refund_status}`, { defaultValue: returnItem.refund_status })}
                     </span>
+                    <TerminalRefundBadge
+                      refunds={returnItem.terminal_refunds}
+                      onAsk={(r) => askRowRefund(returnItem, r)}
+                      onResend={(r) => resendRowRefund(returnItem, r)}
+                      busy={rowRefundBusy === returnItem.id}
+                      canAct={canMarkRefunded}
+                      t={t}
+                    />
                   </td>
                   <td>
                     {categoryTypeLabel(returnItem.product_detail?.category_type) || (

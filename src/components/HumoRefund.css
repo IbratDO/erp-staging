@@ -1,0 +1,101 @@
+/* The card-or-cash choice in the refund form, and the terminal refund badges on a return's row. */
+
+.humo-refund {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid #c7d2fe;
+  background: #eef2ff;
+  border-radius: 6px;
+  font-size: 0.9em;
+}
+
+.humo-refund__title {
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: #312e81;
+}
+
+.humo-refund__option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 0;
+  cursor: pointer;
+}
+
+.humo-refund__option--off {
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
+.humo-refund__amount {
+  color: #1e3a8a;
+}
+
+.humo-refund__pan {
+  font-family: monospace;
+  color: #4b5563;
+}
+
+.humo-refund__reason,
+.humo-refund__hint,
+.humo-refund__note,
+.humo-refund__next {
+  margin: 2px 0 6px 24px;
+  color: #4b5563;
+  line-height: 1.5;
+}
+
+.humo-refund__reason {
+  color: #92400e;
+}
+
+.humo-refund__status {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  line-height: 1.5;
+}
+
+.humo-refund__status--done { border-color: #86efac; background: #f0fdf4; color: #166534; }
+.humo-refund__status--failed { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
+.humo-refund__status--unknown { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+
+.humo-refund__status .humo-refund__next,
+.humo-refund__status .humo-refund__note {
+  margin-left: 0;
+}
+
+.humo-refund__status button {
+  margin-top: 8px;
+}
+
+.humo-refund__fixed {
+  padding: 8px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  background: #f9fafb;
+  font-weight: 600;
+}
+
+.terminal-refund-badges {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.terminal-refund-badge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85em;
+}
+
+.terminal-refund-badge__warn {
+  color: #b91c1c;
+  font-weight: 600;
+}

@@ -1979,3 +1979,21 @@ export function shortfallOptionsVisible(shortfallMeta, form) {
   return Boolean(shortfallMeta?.needs) && !form?.apply_giveaway;
 }
 
+/**
+ * Whether to offer Nasiya on its own: the payment box is empty or 0 and the sale is owed money.
+ *
+ * The shortfall block only appears once money is typed and falls short, so the one case where
+ * Nasiya matters most — the whole price on credit, nothing paid — had no box to tick. Cashiers
+ * had to type 1, tick Nasiya, then clear the box. Once Nasiya is ticked, the empty box reads as
+ * zero, `needs` turns true and the full block takes over, so this only covers the first click.
+ *
+ * Not while a rate is loading (`mixed`): the payment is unreadable there, not absent.
+ */
+export function creditOnlyVisible(shortfallMeta, form, creditAvailable) {
+  return Boolean(creditAvailable)
+    && !form?.apply_giveaway
+    && !shortfallOptionsVisible(shortfallMeta, form)
+    && !shortfallMeta?.mixed
+    && shortfallMeta?.paid == null;
+}
+

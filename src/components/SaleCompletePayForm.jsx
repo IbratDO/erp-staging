@@ -40,6 +40,7 @@ import {
   saleAcceptsChange,
   applyGiveawayToggle,
   shortfallOptionsVisible,
+  creditOnlyVisible,
   transferInSaleCurrency,
   transferAvailableFor,
 } from '../utils/saleCompletePayHelpers';
@@ -795,6 +796,22 @@ export default function SaleCompletePayForm({ sale, onClose, onSuccess, showNoti
                 meta={shortfallMeta}
                 t={t}
                 allowCredit={creditAvailable}
+              />
+            </div>
+          )}
+          {/*
+            Nasiya for the whole price: the box was cleared or set to 0. Without this the panel
+            above stays hidden and there is nothing to tick (owner, 2026-12-13).
+          */}
+          {creditOnlyVisible(shortfallMeta, paymentFormData, creditAvailable) && (
+            <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+              <ShortfallClassificationFields
+                form={paymentFormData}
+                setForm={setShortfallForm}
+                meta={shortfallMeta}
+                t={t}
+                allowCredit
+                creditOnly
               />
             </div>
           )}

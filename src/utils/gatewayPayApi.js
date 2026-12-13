@@ -90,8 +90,23 @@ export const declareNoRecord = (api, ref, reason) =>
 export const cancel = (api, ref) =>
   api.post(`/gateway-payments/${ref}/cancel/`, {});
 
+/**
+ * Follow a Humo give-back to the terminal's answer. `reverse` returns at once with the payment
+ * `reversing`; the terminal answers later, and this asks for that answer (and books it once done).
+ */
+export const refundProgress = (api, ref) =>
+  api.post(`/gateway-payments/${ref}/refund-progress/`, {});
+
+/**
+ * Ask the terminal again about a Humo give-back whose answer is unknown. Sent with the same id, so
+ * the terminal returns its saved answer rather than refunding twice.
+ */
+export const refundResend = (api, ref) =>
+  api.post(`/gateway-payments/${ref}/refund-resend/`, {});
+
 const gatewayPayApi = {
   charge, refresh, forSale, reverse, resolve, declareNoRecord, cancel,
+  refundProgress, refundResend,
 };
 
 export default gatewayPayApi;

@@ -20,6 +20,7 @@
     "enteredIn": "Entered (in {{currency}}):",
     "shortfallHint": "The payment differs from the amount at the system rate by {{amount}}. Mark the difference as a Discount and/or a Conversion difference, or change the payment.",
     "shortfallHintCredit": "The payment is {{amount}} short. Split the difference between Discount, Conversion difference and/or On credit — all three at once is allowed.",
+    "nothingPaidCreditHint": "Nothing is paid. Tick On credit to record the whole amount ({{amount}}) as the customer's debt.",
     "creditOption": "On credit (record the remainder as the customer's debt)",
     "creditAmountLabel": "Credit amount ({{currency}})",
     "creditAmountHint": "Leave empty to put the whole remainder after the discount on credit.",
@@ -668,7 +669,12 @@
     "reversed": "{{ref}} returned to the customer.",
     "staleWarning": "{{count}} payment(s) unresolved for over a day. These need looking at.",
     "title": "Online payments",
-    "unclear": "unclear"
+    "unclear": "unclear",
+    "refundSent": "{{ref}}: sent to the terminal, waiting for its answer…",
+    "refundRefused": "{{ref}}: the terminal refused the refund; the payment is back as it was.",
+    "refundUnclear": "{{ref}}: the terminal has not given a clear answer yet. Press \"Ask again\" later.",
+    "stateReversing": "Being returned",
+    "askRefundAgain": "Ask again"
   },
   "paymentsControl": {
     "title": "Payments control",

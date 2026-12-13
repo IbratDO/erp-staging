@@ -14,6 +14,7 @@ import {
   statusKey,
   unapplied,
 } from '../utils/gatewayPayHelpers';
+import { pollRefund, refundLabelKey } from '../utils/terminalRefund';
 import './TablePage.css';
 import '../components/GatewayUI.css';
 
@@ -51,7 +52,7 @@ import '../components/GatewayUI.css';
  * page owns its container and its title again and there is nothing conditional about its shell.
  */
 const GatewayPayments = () => {
-  const { t } = useTranslation(['sales', 'common']);
+  const { t } = useTranslation(['sales', 'common', 'returns']);
   const [rows, setRows] = useState([]);
   const [staleCount, setStaleCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -115,8 +116,49 @@ const GatewayPayments = () => {
     setError('');
     setMessage('');
     try {
-      await gatewayApi.reverse(api, ref);
+      const { data } = await gatewayApi.reverse(api, ref);
+      if (data?.status === 'reversing') {
+        // Humo: sent to the terminal, which answers later. Wait for it here, so the row ends as
+        // given back, or back as it was with the terminal's reason.
+        setMessage(t('gatewayPage.refundSent', { ref }));
+        const final = await pollRefund({
+          ask: async () => (await gatewayApi.refundProgress(api, ref)).data,
+        }).catch(() => null);
+        await settleGiveBack(ref, final);
+      } else {
+        setMessage(t('gatewayPage.reversed', { ref }));
+      }
+      await load();
+    } catch (err) {
+      setError(errorText(err, t('gatewayPage.errReverse')));
+    } finally {
+      setBusyRef('');
+    }
+  };
+
+  /** Say how a Humo give-back ended. `payment` is the payment as the server last described it. */
+  const settleGiveBack = async (ref, payment) => {
+    const refund = payment?.terminal_refund;
+    if (payment?.status === 'reversed') {
       setMessage(t('gatewayPage.reversed', { ref }));
+    } else if (refund?.status === 'failed') {
+      setMessage('');
+      setError(`${t('gatewayPage.refundRefused', { ref })} ${refund.failure_message || ''}`.trim());
+    } else if (refund) {
+      setMessage(t('gatewayPage.refundUnclear', { ref }));
+    }
+  };
+
+  const askRefundAgain = async (ref) => {
+    setBusyRef(ref);
+    setError('');
+    setMessage('');
+    try {
+      await gatewayApi.refundResend(api, ref);
+      const final = await pollRefund({
+        ask: async () => (await gatewayApi.refundProgress(api, ref)).data,
+      }).catch(() => null);
+      await settleGiveBack(ref, final);
       await load();
     } catch (err) {
       setError(errorText(err, t('gatewayPage.errReverse')));
@@ -248,8 +290,13 @@ const GatewayPayments = () => {
                     <td className="gw-num">{formatPlainAmount(row.amount_uzs)}</td>
                     <td className="gw-num">{formatPlainAmount(unapplied(row))}</td>
                     <td>
-                      {t(statusKey(row))}
+                      {row.status === 'reversing' ? t('gatewayPage.stateReversing') : t(statusKey(row))}
                       {isPending(row) ? ` (${t('gatewayPage.unclear')})` : ''}
+                      {row.terminal_refund ? (
+                        <span className="gw-provider-note">
+                          {t(refundLabelKey(row.terminal_refund), { ns: 'returns' })}
+                        </span>
+                      ) : null}
                     </td>
                     {/* Why it failed, in the till's own language where we recognise the code,
                         with Click's wording underneath when it adds anything. This is the column
@@ -276,6 +323,16 @@ const GatewayPayments = () => {
                         >
                           {busy ? t('gateway.checking') : t('gateway.check', { provider: nameOf(row) })}
                         </button>
+                        {row.status === 'reversing' && row.terminal_refund?.resendable ? (
+                          <button
+                            type="button"
+                            className="btn-edit btn-dialog"
+                            onClick={() => askRefundAgain(ref)}
+                            disabled={busy}
+                          >
+                            {t('gatewayPage.askRefundAgain')}
+                          </button>
+                        ) : null}
                         {mayGiveBack ? (
                           <button
                             type="button"

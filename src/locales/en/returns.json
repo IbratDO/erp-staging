@@ -205,5 +205,38 @@
     "due": "Due: {{date}}",
     "noteSettled": "The debt is fully cleared. All that is left is how much of the customer's own money to hand back — all of it, or part.",
     "noteStillOwed": "The customer still owes {{amount}}. Take that into account when refunding."
+  },
+  "humoRefund": {
+    "title": "How is the money given back?",
+    "toCard": "To the Humo card (through the terminal)",
+    "amount": "{{amount}} so'm",
+    "inCash": "In cash (from the till)",
+    "cardHint": "The amount comes from the sale's chek and cannot be changed. The terminal sends it back to the card the customer paid with.",
+    "cashHint": "The money is handed over from the till. If the item was on a Humo chek, the terminal prints a refund chek.",
+    "send": "Send to the terminal",
+    "sending": "Sent to the terminal, waiting for its answer…",
+    "done": "{{amount}} so'm returned to the card.",
+    "doneNotice": "The money was returned to the Humo card.",
+    "failed": "The terminal refused the refund. No money was returned.",
+    "failedNext": "Try again, or refund in cash.",
+    "dayClosed": "The day is closed on the terminal, so the card cannot be refunded. Refund in cash: the terminal will print a cash refund chek.",
+    "unknown": "The terminal did not give a clear answer. The money may be back on the card. Do not refund it another way: ask the terminal again.",
+    "askAgain": "Ask the terminal again",
+    "asking": "Asking…"
+  },
+  "terminalRefund": {
+    "card_sending": "Humo: refunding to the card",
+    "card_done": "Returned to the Humo card",
+    "card_failed": "Humo: card refund refused",
+    "card_unknown": "Humo: outcome unknown",
+    "chek_sending": "Refund chek: sent",
+    "chek_done": "Refund chek printed",
+    "chek_failed": "Refund chek not printed",
+    "chek_unknown": "Refund chek: unknown",
+    "ask": "Check",
+    "askAgain": "Ask again",
+    "printChek": "Print the chek",
+    "needsPerson": "not booked, needs checking",
+    "chekNotPrinted": "The money was refunded, but the terminal did not print the refund chek. Press \"Print the chek\" in the returns list."
   }
 }

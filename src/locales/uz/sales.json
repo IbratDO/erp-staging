@@ -20,6 +20,7 @@
     "enteredIn": "Kiritilgan ({{currency}}):",
     "shortfallHint": "To‘lov tizim kursi bo‘yicha summadan {{amount}} ga farq qiladi. Farqni Chegirma va/yoki Konversiya farqi sifatida belgilang yoki to‘lovni o‘zgartiring.",
     "shortfallHintCredit": "To‘lov summadan {{amount}} kam. Farqni Chegirma, Konversiya farqi va/yoki Nasiya sifatida taqsimlang — uchalasi bir vaqtda ham bo‘lishi mumkin.",
+    "nothingPaidCreditHint": "Hech narsa to‘lanmadi. Butun summani ({{amount}}) mijoz qarzi sifatida yozish uchun Nasiyani belgilang.",
     "creditOption": "Nasiya (qolgan summani mijoz qarzi sifatida yozish)",
     "creditAmountLabel": "Nasiya summasi ({{currency}})",
     "creditAmountHint": "Bo‘sh qoldirilsa, chegirmadan keyingi butun qoldiq nasiyaga yoziladi.",
@@ -668,7 +669,12 @@
     "reversed": "{{ref}} mijozga qaytarildi.",
     "staleWarning": "{{count}} ta to‘lov bir kundan ortiq hal qilinmagan. Bularni ko‘rib chiqish kerak.",
     "title": "Onlayn to'lovlar",
-    "unclear": "aniq emas"
+    "unclear": "aniq emas",
+    "refundSent": "{{ref}}: terminalga yuborildi, javob kutilmoqda…",
+    "refundRefused": "{{ref}}: terminal qaytarishni rad etdi, to'lov avvalgi holatiga qaytdi.",
+    "refundUnclear": "{{ref}}: terminal hali aniq javob bermadi. Keyinroq \"Qayta so'rash\" ni bosing.",
+    "stateReversing": "Qaytarilmoqda",
+    "askRefundAgain": "Qayta so'rash"
   },
   "paymentsControl": {
     "title": "To'lovlar nazorati",

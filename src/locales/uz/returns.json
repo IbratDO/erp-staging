@@ -205,5 +205,38 @@
     "due": "To'lash sanasi: {{date}}",
     "noteSettled": "Qarz to'liq yopildi. Endi faqat mijoz to'lagan pulni qaytarish qoladi — to'liq yoki qisman.",
     "noteStillOwed": "Mijozda hali {{amount}} qarz bor. Pul qaytarishda buni hisobga oling."
+  },
+  "humoRefund": {
+    "title": "Pul qanday qaytariladi?",
+    "toCard": "Humo kartaga (terminal orqali)",
+    "amount": "{{amount}} so'm",
+    "inCash": "Naqd (kassadan)",
+    "cardHint": "Summa sotuv chekidan olinadi va o'zgartirilmaydi. Terminal pulni mijoz to'lagan kartaga qaytaradi.",
+    "cashHint": "Pul kassadan beriladi. Mahsulot Humo chekida bo'lsa, terminal qaytarish chekini chiqaradi.",
+    "send": "Terminalga yuborish",
+    "sending": "Terminalga yuborildi, javob kutilmoqda…",
+    "done": "{{amount}} so'm kartaga qaytarildi.",
+    "doneNotice": "Pul Humo kartaga qaytarildi.",
+    "failed": "Terminal qaytarishni rad etdi. Hech qanday pul qaytarilmadi.",
+    "failedNext": "Qayta urinib ko'ring yoki naqd qaytaring.",
+    "dayClosed": "Terminalda kun yopilgan, kartaga qaytarib bo'lmaydi. Pulni naqd qaytaring: terminal naqd qaytarish chekini chiqaradi.",
+    "unknown": "Terminal aniq javob bermadi. Pul kartaga qaytgan bo'lishi mumkin. Boshqa yo'l bilan qaytarmang: terminaldan qayta so'rang.",
+    "askAgain": "Terminaldan qayta so'rash",
+    "asking": "So'ralmoqda…"
+  },
+  "terminalRefund": {
+    "card_sending": "Humo: kartaga qaytarilmoqda",
+    "card_done": "Humo kartaga qaytarildi",
+    "card_failed": "Humo: kartaga qaytarish rad etildi",
+    "card_unknown": "Humo: natija noma'lum",
+    "chek_sending": "Qaytarish cheki: yuborildi",
+    "chek_done": "Qaytarish cheki chiqdi",
+    "chek_failed": "Qaytarish cheki chiqmagan",
+    "chek_unknown": "Qaytarish cheki: noma'lum",
+    "ask": "Tekshirish",
+    "askAgain": "Qayta so'rash",
+    "printChek": "Chekni chiqarish",
+    "needsPerson": "hisobga yozilmadi, tekshirish kerak",
+    "chekNotPrinted": "Pul qaytarildi, lekin terminal qaytarish chekini chiqarmadi. Qaytarishlar ro'yxatida \"Chekni chiqarish\" tugmasini bosing."
   }
 }

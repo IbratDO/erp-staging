@@ -19,9 +19,14 @@ import './ShortfallBreakdown.css';
  * the rest. Opt-in rather than on everywhere, because it is only honest where the caller both
  * sends `credit_due_date` and posts to an endpoint that classifies credit — the courier's own
  * step-1 proposal does neither, and offering it there would promise a debt nothing would open.
+ *
+ * `creditOnly` draws only the Nasiya box, for a payment box left empty or at 0: the whole price
+ * going on credit. Chegirma and Konversiya farqi answer "where did the missing part of a payment
+ * go?", which is not the question when nothing was paid. Once Nasiya is ticked the form reads
+ * the empty box as a zero and switches to the full panel by itself.
  */
 export default function ShortfallClassificationFields({
-  form, setForm, meta, t, allowCredit = false,
+  form, setForm, meta, t, allowCredit = false, creditOnly = false,
 }) {
   // What still has to be explained. `meta.short` is the gap against the **cash**, so it
   // overstates the problem by the whole bank transfer; `shortToExplain` has the wire's share
@@ -63,11 +68,15 @@ export default function ShortfallClassificationFields({
         are entered in, so the figure a person reads here is the figure they can type.
       */}
       <p style={{ margin: '0 0 10px', fontSize: '0.9em', color: '#555', lineHeight: 1.45 }}>
-        {t(
-          creditOffered ? 'completePay.shortfallHintCredit' : 'completePay.shortfallHint',
-          { amount: formatDisplayAmount(shortfall, meta.sc) },
-        )}
+        {creditOnly
+          ? t('completePay.nothingPaidCreditHint', { amount: formatDisplayAmount(shortfall, meta.sc) })
+          : t(
+            creditOffered ? 'completePay.shortfallHintCredit' : 'completePay.shortfallHint',
+            { amount: formatDisplayAmount(shortfall, meta.sc) },
+          )}
       </p>
+      {!creditOnly && (
+        <>
       {/*
         Where the shortage comes from. The owner asked for it on 2026-11-28 after meeting a screen
         that said "$11.68 kam" beside a Nasiya box offering 3.36 and a confirm dialog listing
@@ -148,6 +157,8 @@ export default function ShortfallClassificationFields({
         />
         <span>{t('completePay.conversionDifferenceOption')}</span>
       </label>
+        </>
+      )}
       {creditOffered && (
         <>
           <label
