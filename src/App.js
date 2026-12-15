@@ -33,6 +33,7 @@ import AuditLogs from './pages/AuditLogs';
 import BonusRules from './pages/BonusRules';
 import Users from './pages/Users';
 import ChangePassword from './pages/ChangePassword';
+import Telegram from './pages/Telegram';
 import Customers from './pages/Customers';
 import Dispatchers from './pages/Dispatchers';
 import Workers from './pages/Workers';
@@ -261,6 +262,14 @@ function App() {
                 element={
                   <ProtectedRoute permission="users.view">
                     <Users />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="telegram"
+                element={
+                  <ProtectedRoute permissionAny={['telegram.sale_alerts', 'telegram.stock_alerts']}>
+                    <Telegram />
                   </ProtectedRoute>
                 }
               />

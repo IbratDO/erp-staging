@@ -9,6 +9,7 @@ import ShopFeaturesForm from './ShopFeaturesForm';
 import ShopUnitsForm from './ShopUnitsForm';
 import ShopTimeZoneForm from './ShopTimeZoneForm';
 import ClearBusinessDataCard from '../components/ClearBusinessDataCard';
+import TelegramGroupsCard from '../components/TelegramGroupsCard';
 import PaymentProviderForm, { CLICK_FIELDS, HUMO_FIELDS, PAYME_FIELDS } from './PaymentProviderForm';
 import useProviderCredentials from '../hooks/useProviderCredentials';
 
@@ -463,6 +464,15 @@ const Settings = () => {
           </div>
         </section>
       ) : null}
+
+      {/* Telegram shop groups (2026-12-15). Everyone who reaches Sozlamalar holds
+          `settings.manage`, which is what the group endpoints check. */}
+      <section className="settings-group">
+        <h2 className="settings-group__title">{t('groups.telegram')}</h2>
+        <div className="settings-group__cards">
+          <TelegramGroupsCard client={api} t={t} />
+        </div>
+      </section>
 
       {/* Last on the page, in a group of its own, and absent entirely for anyone who cannot use
           it. The card guards itself too -- this is the belt to that braces, and it is what keeps

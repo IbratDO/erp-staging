@@ -35,7 +35,8 @@
     "workers": "Xodimlar",
     "paymentsControl": "To'lovlar nazorati",
     "paymentsOnline": "Online to'lovlar",
-    "paymentsBilling": "Billing"
+    "paymentsBilling": "Billing",
+    "telegram": "Telegram"
   },
   "auth": {
     "username": "Foydalanuvchi nomi",

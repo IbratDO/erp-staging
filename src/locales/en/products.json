@@ -120,5 +120,7 @@
     "whatHappens": "What happens",
     "willAdd": "Will be added",
     "willUpdate": "Will be updated"
-  }
+  },
+  "lowStockThreshold": "Low-stock limit",
+  "lowStockHint": "A Telegram message is sent when stock falls below this. 0 = no message."
 }

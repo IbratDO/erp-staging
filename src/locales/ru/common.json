@@ -35,7 +35,8 @@
     "workers": "Сотрудники",
     "paymentsControl": "Контроль платежей",
     "paymentsOnline": "Онлайн-платежи",
-    "paymentsBilling": "Billing"
+    "paymentsBilling": "Billing",
+    "telegram": "Telegram"
   },
   "auth": {
     "username": "Логин",

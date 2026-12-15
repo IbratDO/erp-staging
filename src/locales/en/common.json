@@ -35,7 +35,8 @@
     "workers": "Workers",
     "paymentsControl": "Payments control",
     "paymentsOnline": "Online payments",
-    "paymentsBilling": "Billing"
+    "paymentsBilling": "Billing",
+    "telegram": "Telegram"
   },
   "auth": {
     "username": "Username",

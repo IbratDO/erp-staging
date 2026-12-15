@@ -26,6 +26,9 @@ import {
   useProductCategoryTypes,
 } from '../utils/productCategoryTypes';
 
+
+/** The Telegram low-stock limit a new product starts with (owner, 2026-12-15). */
+const DEFAULT_LOW_STOCK_THRESHOLD = '10';
 const PRODUCTS_SORT_ACCESSORS = {
   id: (p) => Number(p.id) || 0,
   category_type: (p) => String(p.category_type ?? '').toLowerCase(),
@@ -205,6 +208,7 @@ const Products = () => {
     size: '',
     color: '',
     unit: UNIT_PIECE,
+    low_stock_threshold: DEFAULT_LOW_STOCK_THRESHOLD,
   });
   const [selectedSizes, setSelectedSizes] = useState([]);
   const [selectedColors, setSelectedColors] = useState([]);
@@ -438,6 +442,7 @@ const Products = () => {
       size: '',
       color: '',
       unit: UNIT_PIECE,
+      low_stock_threshold: DEFAULT_LOW_STOCK_THRESHOLD,
     });
   }, []);
 
@@ -450,6 +455,10 @@ const Products = () => {
     e.preventDefault();
     const payload = { ...formData };
     if (!payload.category_type) payload.category_type = null;
+    // A cleared limit box means "leave it as it is", not "send an empty string the server refuses".
+    if (payload.low_stock_threshold === '' || payload.low_stock_threshold == null) {
+      delete payload.low_stock_threshold;
+    }
     if (payload.size) payload.size = normalizeSizeValue(payload.size);
     try {
       if (editingProduct) {
@@ -582,6 +591,7 @@ const Products = () => {
       size: product.size,
       color: product.color,
       unit: product.unit || UNIT_PIECE,
+      low_stock_threshold: product.low_stock_threshold ?? DEFAULT_LOW_STOCK_THRESHOLD,
     });
     setShowForm(true);
   };
@@ -759,6 +769,19 @@ const Products = () => {
                   </select>
                 </div>
               ) : null}
+              {/* Telegram "kam qoldi": per product, 10 unless changed, 0 = no alert. */}
+              <div className="form-group">
+                <label htmlFor="product-low-stock">{t('lowStockThreshold')}</label>
+                <input
+                  id="product-low-stock"
+                  type="number"
+                  min="0"
+                  step={formData.unit && formData.unit !== UNIT_PIECE ? '0.1' : '1'}
+                  value={formData.low_stock_threshold ?? ''}
+                  onChange={(e) => setFormData({ ...formData, low_stock_threshold: e.target.value })}
+                />
+                <small className="form-hint">{t('lowStockHint')}</small>
+              </div>
               <div className="form-group">
                 <label>
                   {t('size')}

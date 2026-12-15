@@ -120,5 +120,7 @@
     "whatHappens": "Nima bo‘ladi",
     "willAdd": "Qo'shiladi",
     "willUpdate": "Yangilanadi"
-  }
+  },
+  "lowStockThreshold": "Kam qoldiq chegarasi",
+  "lowStockHint": "Qoldiq shundan kam bo'lsa Telegramga xabar keladi. 0 — xabar yo'q."
 }

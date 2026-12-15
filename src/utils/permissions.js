@@ -82,6 +82,16 @@ export const ROLE_VISIBLE_MENU_PATHS = {
   operations_viewer: ['/inventory/products', '/sales', '/orders', '/change-password'],
 };
 
+/**
+ * Pages decided by permission alone, whatever a role's sidebar whitelist says.
+ *
+ * Telegram is personal: whoever the owner grants `telegram.*` must reach it, and a whitelisted
+ * role (Sales Manager, Dispatcher…) would otherwise need its list edited in step with every grant
+ * -- the trap `role-changes` notes describe. The page's own `permissionAny` still hides it from
+ * anyone without the codes.
+ */
+export const OPEN_TO_ANY_ROLE_PATHS = ['/telegram'];
+
 /** Paths hidden for a role even when a permission would allow them. */
 export const ROLE_HIDDEN_MENU_PATHS = {
   ceo: [
@@ -169,6 +179,7 @@ export const MENU_ITEMS = [
   { path: '/bonus-rules', labelKey: 'nav.bonusRules', icon: '🎁', permission: 'bonus.manage' },
   { path: '/users', labelKey: 'nav.users', icon: '👤', permission: 'users.view' },
   { path: '/settings', labelKey: 'nav.settings', icon: '⚙️', permission: 'settings.manage' },
+  { path: '/telegram', labelKey: 'nav.telegram', icon: '✈️', permissionAny: ['telegram.sale_alerts', 'telegram.stock_alerts'] },
   { path: '/change-password', labelKey: 'nav.changePassword', icon: '🔑' },
 ];
 
@@ -337,7 +348,7 @@ function pathAllowedForRole(user, path) {
   const hidden = ROLE_HIDDEN_MENU_PATHS[role];
   if (hidden && hidden.includes(path)) return false;
   const visible = ROLE_VISIBLE_MENU_PATHS[role];
-  if (visible) {
+  if (visible && !OPEN_TO_ANY_ROLE_PATHS.includes(path)) {
     return visible.includes(path);
   }
   return true;
