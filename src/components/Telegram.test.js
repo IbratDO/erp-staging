@@ -110,7 +110,9 @@ describe('the code panel', () => {
       />,
     );
     expect(text()).toContain('K7M4-QXPA');
-    expect(text()).toContain('telegram.stepsUser {"bot":"erp_bot"}');
+    expect(text()).toContain('telegram.stepUser1');
+    expect(text()).toContain('telegram.stepUserOr {"bot":"erp_bot"}');
+    expect(button('telegram.copy')).toBeDefined();
     expect(container.querySelector('a').getAttribute('href')).toBe('https://t.me/erp_bot?start=K7M4QXPA');
     expect(text()).toMatch(/telegram\.codeExpires \{"time":"(10:00|9:5\d)"\}/);
   });
@@ -120,8 +122,20 @@ describe('the code panel', () => {
       <TelegramLinkCode issued={{ code: 'AB23-CD45', expires_at: later(10), bot_username: 'erp_bot', deep_link: 'x' }}
         kind="group" t={t} />,
     );
-    expect(text()).toContain('telegram.stepsGroup {"bot":"erp_bot","code":"AB23-CD45"}');
+    expect(text()).toContain('telegram.stepGroupOr {"bot":"erp_bot"}');
+    expect(container.querySelector('code').textContent).toBe('/link AB23-CD45');
     expect(text()).toContain('telegram.addToGroup');
+  });
+
+  test('the copy button copies what is typed by hand: the command, for a group', async () => {
+    const writeText = jest.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await render(
+      <TelegramLinkCode issued={{ code: 'AB23-CD45', expires_at: later(10), deep_link: 'x' }} kind="group" t={t} />,
+    );
+    await click(button('telegram.copy'));
+    expect(writeText).toHaveBeenCalledWith('/link AB23-CD45');
+    expect(text()).toContain('telegram.copied');
   });
 
   test('an expired code says so and offers a new one', async () => {
@@ -209,6 +223,20 @@ describe('the groups card', () => {
     await click(button('telegram.groups.link'));
     expect(client.post).toHaveBeenCalledWith('/telegram/groups/2/link-code/', {});
     expect(text()).toContain('GR23-OUPX');
+  });
+
+  test('a group test message says where it went', async () => {
+    const state = meState();
+    state.groups = () => ({
+      configured: true,
+      relay_error: '',
+      groups: [{ id: 1, name: 'Sotuvlar', notify_sales: true, notify_stock: false, links: [{ id: 3, chat_name: 'chat' }] }],
+    });
+    state.reply = () => ({ result: 'sent' });
+    await render(<TelegramGroupsCard client={stubApi(state)} t={t} />);
+    expect(button('telegram.groups.relink')).toBeDefined();
+    await click(button('telegram.groups.test'));
+    expect(text()).toContain('telegram.groups.testSent {"name":"Sotuvlar"}');
   });
 });
 

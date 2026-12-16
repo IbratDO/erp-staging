@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { formatCountdown, secondsLeft } from '../utils/telegramApi';
+import './Telegram.css';
 
 /**
- * A link code on screen: big enough to read off and type on a phone, with the one-tap link beside
- * it and a countdown to when it stops working.
+ * A link code on screen: big enough to read off and type on a phone, a copy button, the one-tap
+ * link, numbered steps and a countdown to when it stops working.
  *
  * `kind` is 'user' (send the code to the bot privately) or 'group' (add the bot to the group and
  * send `/link CODE` there). The steps differ, so the words do.
  */
 const TelegramLinkCode = ({ issued, kind = 'user', t, onRenew, now = () => Date.now() }) => {
   const [left, setLeft] = useState(() => secondsLeft(issued.expires_at, now()));
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     setLeft(secondsLeft(issued.expires_at, now()));
@@ -19,43 +21,77 @@ const TelegramLinkCode = ({ issued, kind = 'user', t, onRenew, now = () => Date.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [issued.expires_at]);
 
+  useEffect(() => {
+    if (!copied) return undefined;
+    const id = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(id);
+  }, [copied]);
+
   const bot = issued.bot_username || 'bot';
   const expired = left <= 0;
+  const group = kind === 'group';
+  // What to type by hand: the bare code to the bot, or the command in a group.
+  const typed = group ? `/link ${issued.code}` : issued.code;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(typed);
+      setCopied(true);
+    } catch (err) {
+      // No clipboard (old browser, http page): the code is selectable, which is enough.
+    }
+  };
 
   return (
-    <div className="telegram-code" data-testid="telegram-code">
-      <div className="telegram-code__label">{t('telegram.codeLabel')}</div>
-      <div
-        className={`telegram-code__value${expired ? ' is-expired' : ''}`}
-        style={{ fontFamily: 'monospace', fontSize: '1.8rem', letterSpacing: '0.15em', fontWeight: 700 }}
-      >
-        {issued.code}
+    <div className="tg-code" data-testid="telegram-code">
+      <div className="tg-code__label">{t('telegram.codeLabel')}</div>
+      <div className="tg-code__row">
+        <span className={`tg-code__value${expired ? ' is-expired' : ''}`}>{issued.code}</span>
+        {!expired ? (
+          <button type="button" className="btn-dialog tg-btn-quiet" onClick={copy}>
+            {copied ? t('telegram.copied') : t('telegram.copy')}
+          </button>
+        ) : null}
       </div>
+
       {expired ? (
-        <p className="form-hint" style={{ color: '#c53030' }}>
-          {t('telegram.codeExpired')}{' '}
+        <div className="tg-code__expired">
+          <span>{t('telegram.codeExpired')}</span>
           {onRenew ? (
-            <button type="button" className="btn-secondary" onClick={onRenew}>
+            <button type="button" className="btn-primary btn-dialog" onClick={onRenew}>
               {t('telegram.newCode')}
             </button>
           ) : null}
-        </p>
+        </div>
       ) : (
         <>
-          <p className="form-hint" style={{ margin: '4px 0 10px' }}>
+          <div className={`tg-code__timer${left < 60 ? ' is-low' : ''}`}>
             {t('telegram.codeExpires', { time: formatCountdown(left) })}
-          </p>
-          <p style={{ margin: '0 0 10px', lineHeight: 1.5 }}>
-            {kind === 'group'
-              ? t('telegram.stepsGroup', { bot, code: issued.code })
-              : t('telegram.stepsUser', { bot })}
-          </p>
+          </div>
+          <ol className="tg-steps">
+            {group ? (
+              <>
+                <li>{t('telegram.stepGroup1')}</li>
+                <li>
+                  {t('telegram.stepGroupOr', { bot })} <code>{typed}</code>
+                </li>
+              </>
+            ) : (
+              <>
+                <li>{t('telegram.stepUser1')}</li>
+                <li>{t('telegram.stepUserOr', { bot })}</li>
+              </>
+            )}
+          </ol>
           {issued.deep_link ? (
-            <a className="btn-primary" href={issued.deep_link} target="_blank" rel="noopener noreferrer">
-              {kind === 'group' ? t('telegram.addToGroup') : t('telegram.openInTelegram')}
+            <a className="btn-primary btn-dialog" href={issued.deep_link} target="_blank" rel="noopener noreferrer">
+              {group ? t('telegram.addToGroup') : t('telegram.openInTelegram')}
             </a>
           ) : null}
-          <p className="form-hint" style={{ marginTop: 10 }}>{t('telegram.waiting')}</p>
+          <div className="tg-waiting" role="status">
+            <span className="tg-spinner" aria-hidden="true" />
+            {t('telegram.waiting')}
+          </div>
         </>
       )}
     </div>

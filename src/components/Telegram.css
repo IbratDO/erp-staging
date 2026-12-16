@@ -1,0 +1,410 @@
+/*
+ * The Telegram screens: the personal page, the code panel and the Sozlamalar group card.
+ *
+ * Everything sits under `.tg` so nothing here leaks into other pages. Buttons reuse the project's
+ * own `.btn-primary` / `.btn-dialog`; the classes these screens first used (`btn-secondary`,
+ * `btn-danger`, `success-message`, `form-hint`) were never defined anywhere, so they rendered as
+ * bare browser buttons and unstyled text.
+ */
+
+.tg-card {
+  max-width: 680px;
+}
+
+.tg-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.tg .tg-card__head h2 {
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+.tg-hint {
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 4px 0 14px;
+}
+
+.tg-intro {
+  max-width: 680px;
+  color: #475569;
+  margin: -4px 0 16px;
+  line-height: 1.5;
+}
+
+/* Status pill: "Ulangan" / "Ulanmagan". */
+.tg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tg-pill::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.tg-pill--on {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.tg-pill--off {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+/* Messages at the top of a page or card. */
+.tg-notice {
+  max-width: 680px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+
+.tg-notice--ok {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.tg-notice--error {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.tg-notice--info {
+  background: #f8fafc;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+}
+
+/* Buttons. */
+.tg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.tg .btn-dialog {
+  min-height: 36px;
+  padding: 8px 16px;
+  text-decoration: none;
+}
+
+.tg .btn-dialog:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tg .btn-dialog.tg-btn-quiet {
+  background: #fff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.tg .btn-dialog.tg-btn-quiet:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+.tg .btn-dialog.tg-btn-quiet--danger {
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.tg .btn-dialog.tg-btn-quiet--danger:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+/* Who is linked. */
+.tg-linked {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border-radius: 6px;
+  margin-bottom: 14px;
+  font-size: 14px;
+  color: #1e293b;
+}
+
+.tg-linked--new {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+}
+
+/* The code panel. */
+.tg-code {
+  border: 1px dashed #94a3b8;
+  border-radius: 8px;
+  padding: 16px;
+  background: #f8fafc;
+}
+
+.tg-code__label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+}
+
+.tg-code__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 4px 0 2px;
+}
+
+.tg-code__value {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #0f172a;
+  user-select: all;
+}
+
+.tg-code__value.is-expired {
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+
+.tg-code__timer {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.tg-code__timer.is-low {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.tg-code__expired {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: #b91c1c;
+  font-size: 14px;
+  margin-top: 8px;
+}
+
+.tg-steps {
+  margin: 12px 0 14px;
+  padding-left: 20px;
+  line-height: 1.6;
+  color: #334155;
+  font-size: 14px;
+}
+
+.tg-steps li + li {
+  margin-top: 4px;
+}
+
+.tg-steps code {
+  background: #e2e8f0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.tg-waiting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #64748b;
+  font-size: 13px;
+  margin-top: 12px;
+}
+
+.tg-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #cbd5e1;
+  border-top-color: #3498db;
+  border-radius: 50%;
+  animation: tg-spin 0.8s linear infinite;
+  flex: none;
+}
+
+@keyframes tg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* "Which messages" options. */
+.tg-option {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 0;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+}
+
+.tg-option:last-of-type {
+  border-bottom: none;
+}
+
+.tg-option input {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.tg-option.is-disabled {
+  cursor: default;
+}
+
+.tg-option__title {
+  font-weight: 500;
+  color: #1e293b;
+}
+
+.tg-option.is-disabled .tg-option__title {
+  color: #94a3b8;
+}
+
+.tg-option__desc {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+  line-height: 1.45;
+}
+
+.tg-option__denied {
+  font-size: 12px;
+  color: #b45309;
+  margin-top: 2px;
+}
+
+.tg-test {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+}
+
+/* Shop groups. */
+.tg-group {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+
+.tg-group__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tg-group__name {
+  font-weight: 600;
+  font-size: 15px;
+  color: #1e293b;
+}
+
+.tg-group__chat {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.tg-group__toggles {
+  display: flex;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+  margin: 10px 0 12px;
+}
+
+.tg-group__toggles label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  color: #334155;
+}
+
+.tg-group__delete {
+  margin-left: auto;
+}
+
+.tg-group .tg-code {
+  margin-top: 4px;
+}
+
+.tg-empty {
+  color: #64748b;
+  font-size: 14px;
+  padding: 14px;
+  text-align: center;
+  background: #f8fafc;
+  border-radius: 6px;
+  margin-bottom: 10px;
+}
+
+.tg-add {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.tg-add input {
+  flex: 1 1 220px;
+  padding: 8px 12px;
+  min-height: 36px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.tg-add input:focus {
+  outline: none;
+  border-color: #3498db;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.15);
+}
+
+@media (max-width: 600px) {
+  .tg-code__value {
+    font-size: 1.5rem;
+  }
+
+  .tg-actions .btn-dialog,
+  .tg-add .btn-dialog {
+    flex: 1 1 auto;
+  }
+
+  .tg-group__delete {
+    margin-left: 0;
+  }
+}

@@ -6,6 +6,10 @@ import {
   LINK_POLL_MS, errorText, fetchMe, newLink, newMyCode, savePrefs, secondsLeft, testMe, unlinkMe,
 } from '../utils/telegramApi';
 import './TablePage.css';
+import '../components/Telegram.css';
+
+/** How long a "saved" / "sent" message stays up. Errors stay until the next action. */
+const NOTICE_MS = 4000;
 
 /**
  * Telegram — link your own Telegram and choose which messages come to it.
@@ -68,6 +72,13 @@ const Telegram = ({ client = api }) => {
     return () => { cancelled = true; clearInterval(id); };
   }, [issued, client]);
 
+  // A success message clears itself; an error stays until the next action replaces it.
+  useEffect(() => {
+    if (!notice.text || notice.tone === 'error') return undefined;
+    const id = setTimeout(() => setNotice({ text: '', tone: '' }), NOTICE_MS);
+    return () => clearTimeout(id);
+  }, [notice]);
+
   const say = (text, tone = 'success') => setNotice({ text, tone });
 
   const startLink = async () => {
@@ -126,64 +137,74 @@ const Telegram = ({ client = api }) => {
 
   if (!me) {
     return (
-      <div className="page-container">
+      <div className="page-container tg">
         <h1>{t('telegram.title')}</h1>
-        {loadError ? <div className="error-message">{loadError}</div> : <div className="loading-screen">…</div>}
+        {loadError
+          ? <div className="tg-notice tg-notice--error" role="alert">{loadError}</div>
+          : <div className="tg-hint">{t('telegram.loading')}</div>}
       </div>
     );
   }
 
   const links = me.links || [];
   const linked = links.length > 0;
+  const names = links.map((l) => l.chat_name || '—').join(', ');
 
   return (
-    <div className="page-container">
+    <div className="page-container tg">
       <h1>{t('telegram.title')}</h1>
-      <p className="form-hint" style={{ maxWidth: 640 }}>{t('telegram.intro')}</p>
+      <p className="tg-intro">{t('telegram.intro')}</p>
 
       {!me.configured ? (
-        <p className="form-hint" role="status">{t('telegram.notConfigured')}</p>
+        <div className="tg-notice tg-notice--info" role="status">{t('telegram.notConfigured')}</div>
       ) : null}
       {me.relay_error ? (
-        <div className="error-message" role="alert">
+        <div className="tg-notice tg-notice--error" role="alert">
           {t('telegram.relayError', { message: me.relay_error })}
         </div>
       ) : null}
       {notice.text ? (
-        <div className={notice.tone === 'error' ? 'error-message' : 'success-message'} role="status">
+        <div className={`tg-notice ${notice.tone === 'error' ? 'tg-notice--error' : 'tg-notice--ok'}`} role="status">
           {notice.text}
         </div>
       ) : null}
 
       {me.configured ? (
-        <section className="form-card" style={{ maxWidth: 640, marginBottom: 16 }}>
-          <h2 style={{ fontSize: '1.05rem', marginTop: 0 }}>{t('telegram.connection')}</h2>
+        <section className="form-card tg-card">
+          <div className="tg-card__head">
+            <h2>{t('telegram.connection')}</h2>
+            <span className={`tg-pill ${linked ? 'tg-pill--on' : 'tg-pill--off'}`}>
+              {linked ? t('telegram.statusLinked') : t('telegram.statusNotLinked')}
+            </span>
+          </div>
+
           {justLinked ? (
-            <p data-testid="telegram-just-linked">
-              {t('telegram.justLinked', { name: justLinked.chat_name || '—' })}{' '}
-              <button type="button" className="btn-secondary" disabled={busy}
+            <div className="tg-linked tg-linked--new" data-testid="telegram-just-linked">
+              <span>{t('telegram.justLinked', { name: justLinked.chat_name || '—' })}</span>
+              <button type="button" className="btn-dialog tg-btn-quiet" disabled={busy}
                 onClick={() => unlink({ notMe: true })}>
                 {t('telegram.notMe')}
               </button>
-            </p>
+            </div>
           ) : null}
           {linked && !justLinked ? (
-            <p data-testid="telegram-linked">
-              {t('telegram.linkedAs', { name: links.map((l) => l.chat_name || '—').join(', ') })}
-            </p>
+            <div className="tg-linked" data-testid="telegram-linked">
+              {t('telegram.linkedAs', { name: names })}
+            </div>
           ) : null}
-          {!linked && !issued ? <p>{t('telegram.notLinked')}</p> : null}
+          {!linked && !issued ? <p className="tg-hint">{t('telegram.notLinked')}</p> : null}
 
           {issued ? (
             <TelegramLinkCode issued={issued} kind="user" t={t} onRenew={startLink} />
           ) : (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" className="btn-primary" disabled={busy || Boolean(me.relay_error)}
-                onClick={startLink}>
+            <div className="tg-actions">
+              <button type="button" className={linked ? 'btn-dialog tg-btn-quiet' : 'btn-primary btn-dialog'}
+                disabled={busy || Boolean(me.relay_error)} onClick={startLink}>
                 {linked ? t('telegram.relink') : t('telegram.connect')}
               </button>
               {linked ? (
-                <button type="button" className="btn-secondary" disabled={busy} onClick={() => unlink()}>
+                <button type="button" className="btn-dialog tg-btn-quiet tg-btn-quiet--danger" disabled={busy}
+                  onClick={() => unlink()}>
                   {t('telegram.unlink')}
                 </button>
               ) : null}
@@ -192,29 +213,38 @@ const Telegram = ({ client = api }) => {
         </section>
       ) : null}
 
-      <section className="form-card" style={{ maxWidth: 640 }}>
-        <h2 style={{ fontSize: '1.05rem', marginTop: 0 }}>{t('telegram.whatToReceive')}</h2>
+      <section className="form-card tg-card">
+        <div className="tg-card__head">
+          <h2>{t('telegram.whatToReceive')}</h2>
+        </div>
+        <p className="tg-hint">{t('telegram.whatToReceiveHint')}</p>
         {[
-          ['sale_alerts', 'sale', 'telegram.saleAlerts'],
-          ['stock_alerts', 'stock', 'telegram.stockAlerts'],
-        ].map(([field, topic, label]) => (
-          <div className="form-group" key={field}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10, cursor: me.can[topic] ? 'pointer' : 'default' }}>
-              <input
-                type="checkbox"
-                checked={!!me.prefs[field]}
-                disabled={busy || !me.can[topic]}
-                onChange={(e) => toggle(field, e.target.checked)}
-              />
-              <span>{t(label)}</span>
-            </label>
-            {!me.can[topic] ? <small className="form-hint">{t('telegram.noPermission')}</small> : null}
-          </div>
+          ['sale_alerts', 'sale', 'telegram.saleAlerts', 'telegram.saleAlertsHint'],
+          ['stock_alerts', 'stock', 'telegram.stockAlerts', 'telegram.stockAlertsHint'],
+        ].map(([field, topic, label, hint]) => (
+          <label key={field} className={`tg-option${me.can[topic] ? '' : ' is-disabled'}`}>
+            <input
+              type="checkbox"
+              checked={!!me.prefs[field]}
+              disabled={busy || !me.can[topic]}
+              onChange={(e) => toggle(field, e.target.checked)}
+            />
+            <span>
+              <span className="tg-option__title">{t(label)}</span>
+              <span className="tg-option__desc" style={{ display: 'block' }}>{t(hint)}</span>
+              {!me.can[topic]
+                ? <span className="tg-option__denied" style={{ display: 'block' }}>{t('telegram.noPermission')}</span>
+                : null}
+            </span>
+          </label>
         ))}
         {me.configured ? (
-          <button type="button" className="btn-secondary" disabled={busy || !linked} onClick={sendTest}>
-            {t('telegram.sendTest')}
-          </button>
+          <div className="tg-test tg-actions">
+            <button type="button" className="btn-dialog tg-btn-quiet" disabled={busy || !linked} onClick={sendTest}>
+              {t('telegram.sendTest')}
+            </button>
+            {!linked ? <span className="tg-hint" style={{ margin: 0 }}>{t('telegram.testNeedsLink')}</span> : null}
+          </div>
         ) : null}
       </section>
     </div>

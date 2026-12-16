@@ -4,6 +4,10 @@ import {
   createGroup, deleteGroup, errorText, fetchGroups, newGroupCode, testGroup, updateGroup,
   LINK_POLL_MS,
 } from '../utils/telegramApi';
+import './Telegram.css';
+
+/** How long a "sent" message stays up. Errors stay until the next action. */
+const NOTICE_MS = 4000;
 
 /**
  * Sozlamalar → Telegram guruhlar. The Admin names a shop group ("Sotuvlar", "Ombor"), chooses what
@@ -14,6 +18,7 @@ import {
 const TelegramGroupsCard = ({ client, t }) => {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [sent, setSent] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [codes, setCodes] = useState({});
@@ -51,8 +56,15 @@ const TelegramGroupsCard = ({ client, t }) => {
     return () => clearInterval(id);
   }, [waiting, client]);
 
+  useEffect(() => {
+    if (!sent) return undefined;
+    const id = setTimeout(() => setSent(''), NOTICE_MS);
+    return () => clearTimeout(id);
+  }, [sent]);
+
   const run = async (fn, fallbackKey) => {
     setBusy(true);
+    setSent('');
     try {
       await fn();
       setError('');
@@ -93,62 +105,85 @@ const TelegramGroupsCard = ({ client, t }) => {
   const test = (group) => run(async () => {
     const res = await testGroup(client, group.id);
     if (res.result !== 'sent') throw new Error(t('telegram.groups.notLinked'));
+    setSent(t('telegram.groups.testSent', { name: group.name }));
   }, 'telegram.testFailed');
 
-  return (
-    <div className="form-card" data-testid="telegram-groups-card">
-      <h2 style={{ fontSize: '1.05rem', margin: '0 0 0.25rem' }}>{t('telegram.groups.title')}</h2>
-      <p className="form-hint" style={{ marginTop: 0 }}>{t('telegram.groups.intro')}</p>
-      {/* A hint, not an error: a server without Telegram is a normal state, not a failure. */}
-      {data && !data.configured ? <p className="form-hint" role="status">{t('telegram.notConfigured')}</p> : null}
-      {data?.relay_error ? (
-        <div className="error-message">{t('telegram.relayError', { message: data.relay_error })}</div>
-      ) : null}
-      {error ? <div className="error-message" role="alert">{error}</div> : null}
+  const groups = data?.groups || [];
+  const configured = Boolean(data?.configured);
 
-      {(data?.groups || []).length === 0 && data ? <p>{t('telegram.groups.empty')}</p> : null}
-      {(data?.groups || []).map((group) => (
-        <div key={group.id} className="telegram-group" style={{ borderTop: '1px solid #eee', padding: '10px 0' }}>
-          <strong>{group.name}</strong>{' '}
-          <span className="form-hint">
-            {group.links.length
-              ? t('telegram.groups.linked', { name: group.links.map((l) => l.chat_name || '—').join(', ') })
-              : t('telegram.groups.notLinked')}
-          </span>
-          <div style={{ display: 'flex', gap: 14, margin: '6px 0', flexWrap: 'wrap' }}>
-            {[['notify_sales', 'telegram.groups.sales'], ['notify_stock', 'telegram.groups.stock']].map(
-              ([field, label]) => (
-                <label key={field} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <input type="checkbox" checked={!!group[field]} disabled={busy}
-                    onChange={() => flip(group, field)} />
-                  <span>{t(label)}</span>
-                </label>
-              ),
+  return (
+    <div className="form-card tg" data-testid="telegram-groups-card">
+      <div className="tg-card__head">
+        <h2>{t('telegram.groups.title')}</h2>
+      </div>
+      <p className="tg-hint">{t('telegram.groups.intro')}</p>
+
+      {/* A hint, not an error: a server without Telegram is a normal state, not a failure. */}
+      {data && !configured ? (
+        <div className="tg-notice tg-notice--info" role="status">{t('telegram.notConfigured')}</div>
+      ) : null}
+      {data?.relay_error ? (
+        <div className="tg-notice tg-notice--error">{t('telegram.relayError', { message: data.relay_error })}</div>
+      ) : null}
+      {error ? <div className="tg-notice tg-notice--error" role="alert">{error}</div> : null}
+      {sent ? <div className="tg-notice tg-notice--ok" role="status">{sent}</div> : null}
+
+      {data && groups.length === 0 ? <div className="tg-empty">{t('telegram.groups.empty')}</div> : null}
+      {groups.map((group) => {
+        const linked = group.links.length > 0;
+        return (
+          <div key={group.id} className="tg-group">
+            <div className="tg-group__head">
+              <div>
+                <div className="tg-group__name">{group.name}</div>
+                <div className="tg-group__chat">
+                  {linked
+                    ? t('telegram.groups.linked', { name: group.links.map((l) => l.chat_name || '—').join(', ') })
+                    : t('telegram.groups.notLinkedHint')}
+                </div>
+              </div>
+              <span className={`tg-pill ${linked ? 'tg-pill--on' : 'tg-pill--off'}`}>
+                {linked ? t('telegram.statusLinked') : t('telegram.groups.notLinked')}
+              </span>
+            </div>
+
+            <div className="tg-group__toggles">
+              {[['notify_sales', 'telegram.groups.sales'], ['notify_stock', 'telegram.groups.stock']].map(
+                ([field, label]) => (
+                  <label key={field}>
+                    <input type="checkbox" checked={!!group[field]} disabled={busy}
+                      onChange={() => flip(group, field)} />
+                    <span>{t(label)}</span>
+                  </label>
+                ),
+              )}
+            </div>
+
+            {codes[group.id] ? (
+              <TelegramLinkCode issued={codes[group.id]} kind="group" t={t} onRenew={() => link(group)} />
+            ) : (
+              <div className="tg-actions">
+                <button type="button" className={linked ? 'btn-dialog tg-btn-quiet' : 'btn-primary btn-dialog'}
+                  disabled={busy || !configured} onClick={() => link(group)}>
+                  {linked ? t('telegram.groups.relink') : t('telegram.groups.link')}
+                </button>
+                {linked ? (
+                  <button type="button" className="btn-dialog tg-btn-quiet" disabled={busy} onClick={() => test(group)}>
+                    {t('telegram.groups.test')}
+                  </button>
+                ) : null}
+                <button type="button" className="btn-dialog tg-btn-quiet tg-btn-quiet--danger tg-group__delete"
+                  disabled={busy} onClick={() => remove(group)}>
+                  {t('telegram.groups.delete')}
+                </button>
+              </div>
             )}
           </div>
-          {codes[group.id] ? (
-            <TelegramLinkCode issued={codes[group.id]} kind="group" t={t} onRenew={() => link(group)} />
-          ) : (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" className="btn-secondary" disabled={busy || !data?.configured}
-                onClick={() => link(group)}>
-                {group.links.length ? t('telegram.relink') : t('telegram.groups.link')}
-              </button>
-              {group.links.length ? (
-                <button type="button" className="btn-secondary" disabled={busy} onClick={() => test(group)}>
-                  {t('telegram.groups.test')}
-                </button>
-              ) : null}
-              <button type="button" className="btn-danger" disabled={busy} onClick={() => remove(group)}>
-                {t('telegram.groups.delete')}
-              </button>
-            </div>
-          )}
-        </div>
-      ))}
+        );
+      })}
 
       {/* A row, not a <form>: on Sozlamalar every <form> is a settings card with its own Save. */}
-      <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+      <div className="tg-add">
         <input
           type="text"
           value={name}
@@ -158,7 +193,7 @@ const TelegramGroupsCard = ({ client, t }) => {
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
           aria-label={t('telegram.groups.namePlaceholder')}
         />
-        <button type="button" className="btn-primary" disabled={busy || !name.trim()} onClick={add}>
+        <button type="button" className="btn-primary btn-dialog" disabled={busy || !name.trim()} onClick={add}>
           {t('telegram.groups.add')}
         </button>
       </div>
